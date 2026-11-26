@@ -3,7 +3,7 @@ import { Download, Search } from "lucide-react";
 import { pageGuard } from "@/lib/auth/guard"; import { prisma } from "@/lib/db/prisma"; import { getSettings } from "@/lib/settings"; import { fmt } from "@/lib/tz";
 import { buildWhere, STATUS_LIST, SP } from "@/lib/shipments-filter";
 export const dynamic = "force-dynamic";
-const PER = 25; const tone = (s: string) => s === "DELIVERED" ? "bg-brand/15 text-brand" : ["EXCEPTION", "DELIVERY_ATTEMPTED", "RTO", "RETURNED"].includes(s) ? "bg-amber-500/15 text-amber-600" : s === "UNKNOWN" ? "bg-line text-muted" : "bg-accent/20 text-fg";
+const PER = 25; const tone = (s: string) => s === "DELIVERED" ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400" : ["EXCEPTION", "DELIVERY_ATTEMPTED", "RTO", "RETURNED"].includes(s) ? "bg-[#FFC107]/20 text-[#8a5a00] dark:text-[#FFC107]" : s === "UNKNOWN" ? "bg-line text-muted" : "bg-brand/12 text-brand";
 export default async function P({ params, searchParams }: { params: Promise<{ route: string }>; searchParams: Promise<SP> }) {
   const { route } = await params; await pageGuard(route, "shipments.read"); const sp = await searchParams; const tz = (await getSettings()).timeZone;
   const where = buildWhere(sp); const page = Math.max(1, Number(sp.page) || 1);

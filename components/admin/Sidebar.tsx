@@ -3,6 +3,7 @@ import { setTheme } from "@/lib/theme";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Logo from "@/components/Logo";
 import { LayoutDashboard, Package, FlaskConical, Plug, Activity, KeyRound, Webhook, Users, Settings, Mail, ScrollText, ShieldCheck, LogOut, Moon, Sun, LayoutGrid, X, Store, Tag, ListChecks } from "lucide-react";
 const ICONS: Record<string, any> = { dashboard: LayoutDashboard, shipments: Package, sellers: Store, plans: Tag, jobs: ListChecks, "tracking-lab": FlaskConical, integrations: Plug, "carrier-health": Activity, "api-keys": KeyRound, webhooks: Webhook, users: Users, settings: Settings, "contact-messages": Mail, "audit-logs": ScrollText, security: ShieldCheck };
 const PINNED = ["dashboard", "shipments", "tracking-lab", "carrier-health"]; // shown in the mobile bottom bar; everything else lives in "All pages"
@@ -18,17 +19,17 @@ export default function Sidebar({ route, items, email, role }: { route: string; 
   const toggle = () => { const d = !dark; setDark(d); setTheme(d); };
   const isOn = (h: string) => path.includes(`/${route}/${h}`);
   const pinned = items.filter(([h]) => PINNED.includes(h)); const moreActive = items.some(([h]) => !PINNED.includes(h) && isOn(h));
-  const btn = "flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-line/60 hover:text-fg transition";
+  const btn = "flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10 hover:text-white transition";
   const iconBtn = "grid h-10 w-10 place-items-center rounded-xl border border-line bg-card/70 text-muted hover:text-fg transition";
   return (<>
     {/* ───────── Desktop sidebar ───────── */}
-    <aside className="thin-scroll hidden md:flex md:flex-col gap-1 md:w-64 md:min-h-screen md:sticky md:top-0 md:h-screen shrink-0 border-r border-line bg-card/70 backdrop-blur-xl p-4 overflow-x-hidden overflow-y-auto">
-      <div className="flex items-center gap-2 px-3 py-4 font-bold tracking-[0.2em]"><span className="grid place-items-center w-8 h-8 rounded-xl admin-hero text-sm">V</span>VYOMA</div>
+    <aside className="admin-side hidden md:flex md:flex-col gap-1 md:w-64 md:min-h-screen md:sticky md:top-0 md:h-screen shrink-0 bg-[#2A1B8D] p-4 text-white overflow-x-hidden overflow-y-auto dark:border-r dark:border-white/10 dark:bg-[#0E1142]">
+      <div className="px-3 pt-3 pb-6"><Logo size={30} reversed /></div>
       {items.map(([h, l]) => { const I = ICONS[h] ?? LayoutDashboard; const on = isOn(h);
-        return (<Link key={h} href={`/control/${route}/${h}`} className={`relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm transition ${on ? "bg-brand/12 text-brand font-semibold" : "text-muted hover:bg-line/60 hover:text-fg"}`}>
-          {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-brand" />}<I size={18} />{l}</Link>); })}
-      <div className="mt-auto pt-4 border-t border-line flex flex-col gap-1">
-        <div className="px-3 pb-2 text-xs text-muted truncate">{email}<br />{role}</div>
+        return (<Link key={h} href={`/control/${route}/${h}`} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm transition ${on ? "bg-white/[.14] text-white font-semibold" : "text-white/70 hover:bg-white/[.07] hover:text-white"}`}>
+          {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-[#FF7A00]" />}<I size={18} className={on ? "text-[#FFC107]" : ""} />{l}</Link>); })}
+      <div className="mt-auto pt-4 border-t border-white/15 flex flex-col gap-1">
+        <div className="flex items-center gap-3 px-3 pb-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FF7A00] text-sm font-bold uppercase">{email[0]}</span><div className="min-w-0 text-xs"><div className="truncate font-medium text-white">{email}</div><div className="text-white/60">{role}</div></div></div>
         <button type="button" onClick={toggle} className={btn}>{dark ? <Sun size={18} /> : <Moon size={18} />}{dark ? "Light mode" : "Dark mode"}</button>
         <form action="/api/control/logout" method="post"><button className={btn}><LogOut size={18} />Logout</button></form>
       </div>
@@ -36,7 +37,7 @@ export default function Sidebar({ route, items, email, role }: { route: string; 
 
     {/* ───────── Mobile top bar ───────── */}
     <header className="md:hidden sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-card/80 px-4 py-3 backdrop-blur-xl">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl admin-hero font-bold">V</span>
+      <Logo size={30} word={false} className="shrink-0" />
       <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{email}</div><div className="truncate text-[11px] tracking-wider text-muted">{role}</div></div>
       <button type="button" onClick={toggle} aria-label="Toggle theme" className={iconBtn}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
       <form action="/api/control/logout" method="post"><button aria-label="Logout" className={iconBtn}><LogOut size={18} /></button></form>

@@ -3,14 +3,18 @@
 @theme inline {
   --color-bg: rgb(var(--bg)); --color-fg: rgb(var(--fg)); --color-muted: rgb(var(--muted)); --color-card: rgb(var(--card));
   --color-line: rgb(var(--line)); --color-brand: rgb(var(--brand)); --color-accent: rgb(var(--accent));
-  --font-sans: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
 }
 button{cursor:pointer}
-:root{--field:186 194 228;--bg:243 245 253;--fg:15 18 40;--muted:96 105 138;--card:255 255 255;--line:223 227 245;--brand:79 70 229;--accent:6 182 212}
-.dark{--field:58 70 108;--bg:6 8 18;--fg:232 236 245;--muted:140 150 170;--card:14 18 34;--line:32 40 64;--brand:129 140 248;--accent:34 211 238}
-body{background:radial-gradient(60% 45% at 12% -5%,rgb(var(--brand)/.13),transparent 70%),radial-gradient(50% 40% at 95% 0%,rgb(var(--accent)/.10),transparent 70%),rgb(var(--bg));background-attachment:fixed;color:rgb(var(--fg));font-family:var(--font-lexend),ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-h1,h2,h3,.font-display{font-family:var(--font-lexend),system-ui,sans-serif;letter-spacing:-.025em;line-height:1.15}
+/* Native scrollbars and form controls follow the theme (no white scrollbar strips in dark mode) */
+:root{color-scheme:light}.dark{color-scheme:dark}
+*{scrollbar-width:thin;scrollbar-color:rgb(var(--line)) transparent}
+/* Brandbook palette: Indigo #2A1B8D (brand), Orange #FF7A00 (action), Light Mist #F5F7FF (surfaces), Deep Navy #0B0F4A (text), Slate #6B7280 (supporting) */
+:root{--field:196 200 232;--bg:245 247 255;--fg:11 15 74;--muted:107 114 128;--card:255 255 255;--line:226 229 245;--brand:42 27 141;--accent:255 122 0}
+.dark{--field:62 64 122;--bg:8 9 34;--fg:236 238 250;--muted:150 156 178;--card:17 19 52;--line:38 40 84;--brand:150 136 248;--accent:255 145 51}
+body{background:radial-gradient(60% 45% at 12% -5%,rgb(var(--brand)/.10),transparent 70%),radial-gradient(50% 40% at 95% 0%,rgb(var(--accent)/.08),transparent 70%),rgb(var(--bg));background-attachment:fixed;color:rgb(var(--fg));font-family:var(--font-inter),ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.font-display{font-family:var(--font-montserrat),system-ui,sans-serif;letter-spacing:-.02em;line-height:1.15}
 .grad{background:linear-gradient(90deg,rgb(var(--brand)),rgb(var(--accent)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .glass{background:rgb(var(--card)/.7);backdrop-filter:blur(14px);border:1px solid rgb(var(--line));box-shadow:0 10px 40px -20px rgb(var(--brand)/.35)}
 .aurora{position:absolute;inset:-25%;filter:blur(90px);opacity:.5;pointer-events:none;
@@ -20,14 +24,31 @@ h1,h2,h3,.font-display{font-family:var(--font-lexend),system-ui,sans-serif;lette
 .route{stroke-dasharray:6 8;animation:dash 2s linear infinite}
 @media (prefers-reduced-motion:reduce){.aurora,.route{animation:none}*{transition-duration:.01ms!important}}
 .liquid{background:linear-gradient(135deg,rgb(var(--card)/.55),rgb(var(--card)/.22));backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgb(255 255 255/.18);box-shadow:inset 0 1px 0 rgb(255 255 255/.28),0 24px 60px -24px rgb(0 0 0/.45)}
-.admin-hero{background:linear-gradient(135deg,#4f46e5,#06b6d4);color:#fff}
+.admin-hero{background:linear-gradient(135deg,#2A1B8D,#4B35C4);color:#fff}
+/* Skeleton shimmer: brand-tinted sweep instead of a flat grey pulse */
+@keyframes sk{to{background-position:-200% 0}}
+.sk{background:linear-gradient(90deg,rgb(var(--line)/.75) 0%,rgb(var(--brand)/.10) 40%,rgb(var(--line)/.75) 80%);background-size:200% 100%;animation:sk 1.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* GSAP reveal (components/MotionFX.tsx): only hidden while the "motion" flag is on; GSAP adds .in as it animates them */
+html.motion [data-reveal]:not(.in),html.motion [data-stagger]>:not(.in){opacity:0}
+/* Endless courier strip on the home page (list rendered twice, slides by half) */
+@keyframes marquee{to{transform:translateX(-50%)}}
+.marquee{animation:marquee 50s linear infinite;width:max-content}.marquee:hover{animation-play-state:paused}
+/* Reduced-motion users still see it drift (requested), just much slower; hover pauses it (WCAG 2.2.2 pause control) */
+@media (prefers-reduced-motion:reduce){html .marquee{animation:marquee 110s linear infinite!important;transition:none}}
+/* Brandbook "subtle contour pattern" for indigo panels */
+.contours{background-image:repeating-radial-gradient(ellipse 120% 70% at 70% 0%,transparent 0 22px,rgb(255 255 255/.07) 22px 23px)}
+.admin-side{scrollbar-color:rgb(255 255 255/.25) transparent}
+/* Every admin page title gets the brand's orange marker (one rule instead of editing 15 pages) */
+.admin [data-cascade] h1{position:relative;padding-left:1rem}
+.admin [data-cascade] h1::before{content:"";position:absolute;left:0;top:.2em;bottom:.2em;width:4px;border-radius:9999px;background:#FF7A00}
 .admin-soft{background:rgb(var(--card)/.85);border:1px solid rgb(var(--line))}
 .thin-scroll{scrollbar-width:thin;scrollbar-color:rgb(var(--line)) transparent}
 .recharts-wrapper,.recharts-surface{outline:none!important}
 
 /* Light mode gets the same depth dark mode has: tinted surfaces, soft brand-coloured shadows */
 :root:not(.dark) .rounded-3xl.bg-card\/80,:root:not(.dark) .rounded-2xl.bg-card\/80{box-shadow:0 1px 2px rgb(var(--fg)/.04),0 14px 34px -18px rgb(var(--brand)/.28)}
-:root:not(.dark) .admin-hero{box-shadow:0 14px 30px -14px rgb(79 70 229/.55)}
+:root:not(.dark) .admin-hero{box-shadow:0 14px 30px -14px rgb(42 27 141/.55)}
 :root:not(.dark) aside{box-shadow:1px 0 0 rgb(var(--line)),12px 0 40px -28px rgb(var(--brand)/.35)}
 
 /* Form controls: visible border, compact size, identical in both themes */

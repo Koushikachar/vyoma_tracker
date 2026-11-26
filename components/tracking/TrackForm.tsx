@@ -40,7 +40,7 @@ export default function TrackForm() {
       <input value={id} onChange={e => setId(e.target.value)} aria-label="Tracking ID or AWB" aria-invalid={!!err} placeholder="Enter Tracking ID / AWB" autoComplete="off" autoCapitalize="characters" spellCheck={false}
         className={`${ctl} min-w-0 sm:flex-1`} />
       <CarrierSelect value={c} onChange={setC} options={carriers} ctl={ctl} className="sm:w-60 sm:shrink-0" />
-      <button className="inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand px-6 text-sm font-semibold text-bg transition-opacity hover:opacity-90 sm:w-auto"><Search size={18} />Track Shipment</button>
+      <button className="inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#FF7A00] px-6 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_#FF7A00] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7A00] sm:w-auto"><Search size={18} />Track Shipment</button>
     </div>
     {err && <p role="alert" className="mt-2 text-sm text-red-500">{err}</p>}
     <p className="mt-3 text-center text-xs text-muted">Try VYT-INTRANSIT-1001 or VYT-OUTFORDELIVERY-1001</p>

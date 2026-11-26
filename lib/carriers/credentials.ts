@@ -3,7 +3,7 @@ import { decrypt } from "@/lib/encryption/aes";
 type Cred = { token: string; baseUrl?: string };
 const clean = (t?: string) => t?.trim().replace(/^Bearer\s+/i, "") || undefined; // pasted keys often carry spaces/newlines or a "Bearer " prefix
 const envToken = (code: string) => clean(envTokenRaw(code));
-const envTokenRaw = (code: string) => { const e = process.env; switch (code) { case "delhivery": return e.DELHIVERY_API_KEY; case "ship24": return e.SHIP24_API_KEY; case "dhl": return e.DHL_API_KEY;
+const envTokenRaw = (code: string) => { const e = process.env; switch (code) { case "ekart": return e.EKART_API_KEY; case "delhivery": return e.DELHIVERY_API_KEY; case "ship24": return e.SHIP24_API_KEY; case "dhl": return e.DHL_API_KEY;
   case "fedex": return e.FEDEX_API_KEY && e.FEDEX_API_SECRET ? `${e.FEDEX_API_KEY}:${e.FEDEX_API_SECRET}` : undefined; case "ups": return e.UPS_CLIENT_ID && e.UPS_CLIENT_SECRET ? `${e.UPS_CLIENT_ID}:${e.UPS_CLIENT_SECRET}` : undefined; } };
 let db = new Map<string, Cred>(); let loadedAt = 0;
 export const invalidateCredentials = () => { loadedAt = 0; };

@@ -25,7 +25,7 @@ function gmailReason(e: unknown) {
 export async function notifyAdmin(name: string, email: string, company: string | undefined, message: string) {
   const to = (await getSettings()).notifyEmail || process.env.ADMIN_NOTIFY_EMAIL; if (!emailProvider() || !to) return;
   const clean = (x: string) => x.replace(/[\r\n]+/g, " ").slice(0, 80);
-  try { await deliver({ to, replyTo: email, subject: `New VYOMA ROUTE contact: ${clean(name)}`, text: `From: ${clean(name)} <${email}>${company ? `\nCompany: ${clean(company)}` : ""}\n\n${message}` }); } catch { console.error("contact notification failed"); }
+  try { await deliver({ to, replyTo: email, subject: `New Vyoma Route contact: ${clean(name)}`, text: `From: ${clean(name)} <${email}>${company ? `\nCompany: ${clean(company)}` : ""}\n\n${message}` }); } catch { console.error("contact notification failed"); }
 }
 export async function sendAdminEmail(subject: string, text: string) {
   const to = (await getSettings()).notifyEmail || process.env.ADMIN_NOTIFY_EMAIL; if (!emailProvider() || !to) return false;
@@ -41,7 +41,26 @@ export async function sendEmail(m: { to: string; subject: string; text: string; 
   await deliver(m);
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+// Brandbook email shell: table layout + inline styles (what Gmail/Outlook actually render). Montserrat/Inter load where the client allows, Arial otherwise.
+const HEAD = "font-family:Montserrat,'Segoe UI',Arial,sans-serif", BODY = "font-family:Inter,'Segoe UI',Arial,sans-serif";
+export function emailLayout(heading: string, inner: string) {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  const logo = site ? `<div style="background:#ffffff;border-radius:12px;padding:6px 8px"><img src="${esc(site)}/brand/mark.png" width="40" alt="" style="display:block;border:0;height:auto"></div>` : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#F5F7FF"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F7FF"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #E2E5F5">
+<tr><td style="background:#2A1B8D;padding:28px 32px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px">${logo}</td>
+<td style="${HEAD};font-size:22px;font-weight:700;color:#ffffff">Vyoma<span style="color:#FF7A00">Route</span></td></tr></table>
+<div style="${HEAD};font-size:11px;letter-spacing:2px;color:#FFC107;margin-top:10px;font-weight:600">SMARTER SHIPPING. SEAMLESS GROWTH.</div></td></tr>
+<tr><td style="height:4px;background:#FF7A00;line-height:4px;font-size:0">&nbsp;</td></tr>
+<tr><td style="padding:32px;${BODY};font-size:15px;line-height:1.6;color:#0B0F4A"><h1 style="${HEAD};font-size:24px;font-weight:700;margin:0 0 16px;color:#0B0F4A">${esc(heading)}</h1>${inner}</td></tr>
+<tr><td style="padding:20px 32px;background:#F5F7FF;${BODY};font-size:12px;line-height:1.5;color:#6B7280">You received this email because of your Vyoma Route account.${site ? ` <a href="${esc(site)}" style="color:#2A1B8D">${esc(site.replace(/^https?:\/\//, ""))}</a>` : ""}</td></tr>
+</table></td></tr></table></body></html>`;
+}
 export const actionEmail = (o: { name: string; heading: string; intro: string; button: string; url: string; note: string }) => ({
   text: `Hi ${o.name},\n\n${o.intro}\n\n${o.button}: ${o.url}\n\n${o.note}\n\nVyoma Route`,
-  html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111"><h2 style="margin:0 0 12px">${esc(o.heading)}</h2><p>Hi ${esc(o.name)},</p><p>${esc(o.intro)}</p><p style="margin:24px 0"><a href="${esc(o.url)}" style="background:#4f46e5;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">${esc(o.button)}</a></p><p style="color:#555;font-size:13px">${esc(o.note)}</p><p style="color:#999;font-size:12px">If the button does not work, paste this link into your browser:<br>${esc(o.url)}</p></div>`,
+  html: emailLayout(o.heading, `<p style="margin:0 0 12px">Hi ${esc(o.name)},</p><p style="margin:0 0 24px">${esc(o.intro)}</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#FF7A00;border-radius:12px"><a href="${esc(o.url)}" style="display:inline-block;padding:14px 26px;${HEAD};font-size:15px;font-weight:700;color:#ffffff;text-decoration:none">${esc(o.button)}</a></td></tr></table>
+<p style="margin:24px 0 0;font-size:13px;color:#6B7280">${esc(o.note)}</p><p style="margin:16px 0 0;font-size:12px;color:#6B7280">If the button does not work, paste this link into your browser:<br><a href="${esc(o.url)}" style="color:#2A1B8D;word-break:break-all">${esc(o.url)}</a></p>`),
 });

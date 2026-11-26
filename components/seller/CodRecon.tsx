@@ -31,7 +31,7 @@ export default function CodRecon({ orders, saved }: { orders: O[]; saved: SavedC
   const btn = "inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-card/70 px-3.5 text-sm font-medium transition hover:border-brand disabled:opacity-40";
   return (<section className="space-y-5" aria-label="COD reconciliation">
     <p className="text-sm text-muted">Upload your courier&apos;s COD settlement file. We match each line to your delivered COD orders by AWB and show what is missing, short or extra.</p>
-    <div className="flex flex-wrap gap-2"><button onClick={() => file.current?.click()} className={`${btn} bg-brand text-bg border-transparent hover:opacity-90`}><Upload size={16} />Upload settlement CSV</button><input ref={file} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
+    <div className="flex flex-wrap gap-2"><button onClick={() => file.current?.click()} className="btn-primary h-10 rounded-xl px-3.5"><Upload size={16} />Upload settlement CSV</button><input ref={file} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
       <button onClick={() => csvOut("settlement-template.csv", ["awb,amount,reference", "AWB123456,1499,UTR0001"])} className={btn}><Download size={16} />CSV template</button>
       <button disabled={!shown.length} onClick={() => csvOut("cod-variance.csv", ["AWB,Order,Expected,Received,Difference,Reference,Result", ...shown.map(r => [r.awb, r.orderNo, r.expected, r.received ?? "", r.diff ?? "", r.ref, r.kind].map(cell).join(","))])} className={btn}><Download size={16} />Export report</button><button disabled={!issues.length} onClick={saveIssues} className={btn}>Save issues for follow-up ({issues.length})</button></div>
     {err && <p role="alert" className="text-sm text-red-500">{err}</p>}

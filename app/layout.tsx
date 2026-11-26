@@ -3,30 +3,29 @@ import type { Metadata } from "next";
 import Footer from "@/components/Footer";
 import ThemeSync from "@/components/ThemeSync";
 import Navbar from "@/components/navbar/Navbar";
-import { Lexend } from "next/font/google";
-const sans = Lexend({
-  subsets: ["latin"],
-  variable: "--font-lexend",
-  display: "swap",
-}); // one clean family for everything
-const display = sans;
+import { Inter, Montserrat } from "next/font/google";
+// Brandbook: Montserrat for brand & headlines, Inter for product & data.
+const sans = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const display = Montserrat({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-montserrat", display: "swap" });
 import { cookies, headers } from "next/headers";
 import SmoothScroll from "@/components/SmoothScroll";
+import MotionFX from "@/components/MotionFX";
 const url = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(url),
-  title: "VYOMA ROUTE | Universal Shipment Tracking",
+  title: "Vyoma Route | Smarter Shipping. Seamless Growth.",
   description:
-    "Track shipments across multiple carriers with VYOMA ROUTE. Enter your tracking ID and get one clear shipment timeline.",
+    "Track shipments across Ekart, Delhivery and more with Vyoma Route. Enter your tracking ID and get one clear shipment timeline.",
   openGraph: {
-    title: "VYOMA ROUTE",
-    description: "One Tracking ID. Every Journey.",
+    title: "Vyoma Route",
+    description: "Smarter shipping. Seamless growth.",
     type: "website",
   },
   twitter: { card: "summary_large_image" },
   alternates: { canonical: "/" },
 };
-const themeScript = `if(matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.classList.add('dark')`; // first visit only (no cookie yet): follow the OS setting
+const motionScript = `if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion')`; // lets MotionFX hide not-yet-revealed content
+const themeScript =`if(matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.classList.add('dark')`; // first visit only (no cookie yet): follow the OS setting
 export default async function RootLayout({
   children,
 }: {
@@ -37,16 +36,15 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sans.variable}${theme === "dark" ? " dark" : ""}`}
+      className={`${sans.variable} ${display.variable}${theme === "dark" ? " dark" : ""}`}
       suppressHydrationWarning
     >
       <body className="min-h-screen flex flex-col" suppressHydrationWarning>
-        {!theme && (
-          <script
-            nonce={nonce}
-            dangerouslySetInnerHTML={{ __html: themeScript }}
-          />
-        )}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: (theme ? "" : themeScript + ";") + motionScript }}
+        />
+        <MotionFX />
         <ThemeSync />
         <SmoothScroll />
         <Navbar />

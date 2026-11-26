@@ -9,7 +9,7 @@ import { TrackingError, SAFE_MESSAGES } from "@/lib/carriers/types";
 import Timeline from "@/components/timeline/Timeline";
 import JourneyView from "@/components/tracking/JourneyView";
 export const maxDuration = 30;
-export const metadata: Metadata = { title: "Track shipment | VYOMA ROUTE", robots: { index: false } };
+export const metadata: Metadata = { title: "Track shipment | Vyoma Route", robots: { index: false } };
 export const dynamic = "force-dynamic";
 const label = (s: string) => s.replace(/_/g, " ");
 const ago = (iso: string) => { const m = Math.round((Date.now() - +new Date(iso)) / 60000); return m < 1 ? "Live update just now" : m < 60 ? `Last updated ${m} minute${m > 1 ? "s" : ""} ago` : `Last updated ${Math.round(m / 60)} hour(s) ago`; };

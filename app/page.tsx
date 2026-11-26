@@ -1,41 +1,42 @@
 import { CATALOG } from "@/lib/carriers/catalog";
-import { loadCredentials } from "@/lib/carriers/credentials";
-import { listAdapters } from "@/lib/carriers/registry";
-import HeroMotion from "@/components/hero/HeroMotion";
+import { STATUSES } from "@/lib/carriers/types";
+import Horizon from "@/components/Horizon";
+import Link from "next/link";
 import TrackForm from "@/components/tracking/TrackForm";
 import Timeline from "@/components/timeline/Timeline";
 import { Search, GitMerge, Route as RouteIcon, ShieldCheck } from "lucide-react";
 const steps = [[Search, "Enter your ID", "Paste any tracking number or AWB. We detect the carrier, or you pick it."], [GitMerge, "We normalize it", "Each carrier speaks differently. We translate it into one standard status."], [RouteIcon, "See one timeline", "A clean journey from pickup to doorstep, in plain language."]] as const;
-const live = "bg-brand/15 text-brand", soon = "bg-line text-muted";
-const ok = "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
-type Row = [name: string, status: string, cls: string, connected: boolean];
-// Status comes from the real adapter state (env keys + keys saved in the admin panel), so it updates as soon as a key is added.
-const carrierRows = (on: Set<string>): Row[] => [["VYOMA Test Carrier", "Test only", "bg-accent/15 text-accent", false],
-  ...CATALOG.filter(c => c.code !== "ship24").map((c): Row => c.kind === "direct"
-    ? (on.has(c.code) ? [c.name, "Live · key connected", ok, true] : [c.name, "Live when a key is added", live, false])
-    : (on.has("ship24") ? [c.name, "Live via Ship24", ok, true] : [c.name, "Via Ship24 when connected", soon, false]))];
 const demo = [{ status: "ORDER_CREATED", location: "Hyderabad", eventTime: "2026-10-01T09:00:00Z" }, { status: "PICKED_UP", location: "Hyderabad", eventTime: "2026-10-01T15:00:00Z" },
   { status: "IN_TRANSIT", location: "Nagpur", eventTime: "2026-10-02T21:00:00Z" }, { status: "OUT_FOR_DELIVERY", location: "Bengaluru", eventTime: "2026-10-04T08:00:00Z" }];
-export const dynamic = "force-dynamic";
-export default async function Home() {
-  try { await loadCredentials(); } catch { /* database unreachable: fall back to keys from the environment */ }
-  const carriers = carrierRows(new Set(listAdapters().filter(a => a.isConfigured()).map(a => a.code)));
+const couriers = CATALOG.filter(c => c.code !== "ship24").map(c => c.name);
+const stats: [string, string][] = [[`${couriers.length}+`, "Couriers covered"], ["1", "Tracking ID"], [`${STATUSES.length - 1}`, "Clear statuses"], ["24/7", "Self-serve tracking"]]; // real counts from the code, no invented metrics
+const eyebrow = "text-xs font-semibold uppercase tracking-[0.2em] text-accent";
+export default function Home() {
   return (<>
-    <section id="hero" className="relative overflow-hidden"><HeroMotion /><div className="aurora" aria-hidden /><div className="grid-bg" aria-hidden />
-      <svg className="absolute inset-0 w-full h-full opacity-30 pointer-events-none" aria-hidden viewBox="0 0 1200 600" preserveAspectRatio="none">
-        <path className="route" d="M0 460 C300 330 520 540 800 340 S1100 210 1200 270" fill="none" stroke="rgb(var(--accent))" strokeWidth="2" />
-        {[[300, 410], [800, 340], [1100, 245]].map(([x, y]) => <circle className="node" key={x} cx={x} cy={y} r="6" fill="rgb(var(--brand))" />)}</svg>
-      <div className="relative mx-auto max-w-4xl px-4 sm:px-6 pt-20 sm:pt-28 pb-16 sm:pb-24 text-center">
-        <span className="inline-flex max-w-full items-center gap-2 rounded-full glass px-4 py-1.5 text-xs tracking-wider sm:tracking-widest uppercase text-muted"><ShieldCheck size={14} className="text-accent" />One Tracking ID. Every Journey.</span>
-        <h1 data-hero className="mt-8 text-4xl sm:text-5xl md:text-7xl font-bold tracking-tight leading-[1.05]">Track Every Shipment.<br /><span className="grad">From One Place.</span></h1>
-        <p className="mt-6 text-lg text-muted max-w-xl mx-auto">Track shipments across multiple carriers with one simple tracking experience.</p>
-        <div className="mt-10"><TrackForm /></div></div></section>
-    <section className="mx-auto max-w-6xl px-6 py-20"><h2 className="text-3xl font-bold">How VYOMA works</h2>
-      <div className="mt-10 grid md:grid-cols-3 gap-5">{steps.map(([I, t, d], n) => <div key={t} className="glass rounded-2xl p-7"><div className="flex items-center gap-3"><span className="grid place-items-center w-10 h-10 rounded-xl bg-brand/15 text-brand"><I size={20} /></span><span className="text-sm text-muted">0{n + 1}</span></div>
+    <section id="hero" className="relative overflow-hidden"><div className="aurora" data-parallax="14" aria-hidden /><div className="grid-bg" aria-hidden />
+      <div data-stagger className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 pt-16 sm:pt-24 text-center">
+        <span className="inline-flex max-w-full items-center gap-2 rounded-full glass px-4 py-1.5 text-[11px] font-semibold tracking-wider sm:tracking-widest uppercase text-brand"><ShieldCheck size={14} className="text-accent" />Smarter shipping. Seamless growth.</span>
+        <h1 data-hero className="mt-7 text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.05]">Track Every Shipment.<br /><span className="grad">From One Place.</span></h1>
+        <p className="mt-5 text-base sm:text-lg text-muted max-w-xl mx-auto">Ekart, Delhivery and more in one simple timeline. Paste a tracking ID and see exactly where your parcel is.</p>
+        <div className="mt-9"><TrackForm /></div></div>
+      <Horizon className="relative mt-10 sm:mt-14 block h-28 w-full sm:h-44 lg:h-56" /></section>
+    {/* Couriers we track: one slow, endless strip (pauses on hover, still for reduced-motion users) */}
+    <section aria-label="Couriers we track" className="overflow-hidden border-b border-line bg-card/70 py-5">
+      <div className="marquee flex text-sm font-semibold text-muted">{[...couriers, ...couriers].map((c, i) => <span key={i} aria-hidden={i >= couriers.length || undefined} className="flex items-center gap-10 whitespace-nowrap pr-10">{c}<i className="h-1.5 w-1.5 rounded-full bg-accent" /></span>)}</div></section>
+    <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-20"><div data-reveal className="contours overflow-hidden rounded-[2rem] bg-[#2A1B8D] text-white shadow-[0_30px_70px_-35px_#2A1B8D]">
+      <dl data-stagger className="grid grid-cols-2 lg:grid-cols-4">{stats.map(([v, l], i) => <div key={l} className={`px-5 py-8 text-center sm:py-10 ${i % 2 ? "" : "border-r border-white/10"} ${i < 2 ? "border-b border-white/10 lg:border-b-0" : ""} ${i === 1 ? "lg:border-r" : ""}`}>
+        <dt className="sr-only">{l}</dt><dd className="font-display text-4xl font-bold sm:text-5xl">{v.replace(/\+$/, "")}{v.endsWith("+") && <span className="text-[#FF7A00]">+</span>}</dd><dd className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#FFC107]">{l}</dd></div>)}</dl></div></section>
+    <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24"><div data-reveal><p className={eyebrow}>How it works</p><h2 className="mt-2 text-3xl sm:text-4xl font-bold">How Vyoma Route works</h2></div>
+      <div data-stagger className="mt-10 grid gap-5 md:grid-cols-3">{steps.map(([I, t, d], n) => <div key={t} className="group relative overflow-hidden rounded-2xl border border-line bg-card/80 p-7 transition hover:-translate-y-1 hover:shadow-[0_20px_50px_-30px_rgb(var(--brand)/.5)]">
+        <span className="absolute left-0 top-7 h-10 w-1 rounded-r-full bg-accent" /><div className="flex items-center justify-between"><span className="grid place-items-center w-11 h-11 rounded-xl bg-brand/10 text-brand"><I size={20} /></span><span className="font-display text-3xl font-bold text-line">0{n + 1}</span></div>
         <h3 className="mt-5 font-semibold text-lg">{t}</h3><p className="mt-2 text-sm text-muted">{d}</p></div>)}</div></section>
-    <section className="mx-auto max-w-6xl px-6 py-10 grid md:grid-cols-2 gap-12 items-center"><div><h2 className="text-3xl font-bold">One clear journey</h2><p className="mt-4 text-muted">No carrier jargon. Raw carrier wording stays one click away under “View carrier details”.</p></div>
-      <div className="glass rounded-2xl p-8"><div className="text-xs uppercase tracking-widest text-muted mb-6">Sample timeline (illustrative)</div><Timeline events={demo} /></div></section>
-    <section className="mx-auto max-w-6xl px-6 py-20"><h2 className="text-3xl font-bold">Carriers</h2><p className="text-muted mt-2">We only label an integration live when it is actually connected.</p>
-      <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">{carriers.map(([n, s, cls, live]) => <div key={n} className="glass rounded-xl p-5"><div className="font-semibold">{n}</div><span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs ${cls}`}>{live && <i className="h-1.5 w-1.5 rounded-full bg-current" />}{s}</span></div>)}</div></section>
+    <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-20 sm:pb-24 grid gap-10 md:grid-cols-2 md:gap-12 items-center"><div data-reveal><p className={eyebrow}>Clarity</p><h2 className="mt-2 text-3xl sm:text-4xl font-bold">One clear journey</h2><p className="mt-4 text-muted">No carrier jargon. Every update is translated into plain language, and the raw carrier wording stays one click away under “View carrier details”.</p></div>
+      <div data-reveal className="rounded-3xl border border-line bg-card/80 p-6 sm:p-8"><div className="text-xs uppercase tracking-widest text-muted mb-6">Sample timeline (illustrative)</div><Timeline events={demo} /></div></section>
+    <section className="mx-auto max-w-6xl px-4 sm:px-6 pb-20"><div data-reveal className="contours relative overflow-hidden rounded-[2rem] bg-[#2A1B8D] px-6 py-12 text-white sm:px-12 sm:py-16">
+      <div className="relative max-w-xl"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FFC107]">For online sellers</p><h2 className="mt-3 text-3xl sm:text-4xl font-bold">Ship smarter. Grow faster.</h2>
+        <p className="mt-4 text-white/75">Orders, NDRs, COD checks and branded tracking pages for your customers, all in one seller workspace.</p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/seller/login" className="inline-flex h-12 items-center justify-center rounded-xl bg-[#FF7A00] px-6 text-sm font-semibold text-white transition hover:brightness-105">Create free seller account</Link>
+          <Link href="/pricing" className="inline-flex h-12 items-center justify-center rounded-xl border border-white/30 px-6 text-sm font-semibold text-white transition hover:bg-white/10">See pricing</Link></div></div>
+      <div aria-hidden className="absolute -right-10 -bottom-6 hidden w-[46%] md:block"><Horizon tone="dark" className="h-56 w-full" /></div></div></section>
   </>);
 }

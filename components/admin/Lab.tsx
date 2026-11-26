@@ -7,7 +7,7 @@ export default function Lab() {
   const inp = "rounded-xl border border-line bg-transparent px-3 py-2";
   return (<div className="space-y-6"><div className="flex flex-wrap gap-2">
     <input className={`${inp} flex-1 min-w-48`} value={id} onChange={e => setId(e.target.value)} aria-label="Tracking ID" />
-    <select className={inp} value={c} onChange={e => setC(e.target.value)}><option value="">Auto detect</option><option value="vyoma_test">VYOMA Test Carrier</option><option value="delhivery">Delhivery</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ship24">Ship24 (any carrier)</option></select>
+    <select className={inp} value={c} onChange={e => setC(e.target.value)}><option value="">Auto detect</option><option value="vyoma_test">VYOMA Test Carrier</option><option value="ekart">Ekart</option><option value="delhivery">Delhivery</option><option value="dhl">DHL</option><option value="fedex">FedEx</option><option value="ups">UPS</option><option value="ship24">Ship24 (any carrier)</option></select>
     <button disabled={busy} className="rounded-xl bg-brand text-bg px-4 py-2 font-semibold" onClick={async () => { setBusy(true); setOut(await run(id, c)); setBusy(false); }}>Run</button>
     <button disabled={busy} className="rounded-xl border border-line px-4 py-2" onClick={async () => { setBusy(true); setAll([]); const r: any[] = [];
       for (const s of SC) { const j = await run(s, "vyoma_test"); r.push({ id: s, result: j.result, status: j.normalized?.currentStatus, ms: j.latencyMs }); setAll([...r]); } setBusy(false); }}>Run all test scenarios</button></div>

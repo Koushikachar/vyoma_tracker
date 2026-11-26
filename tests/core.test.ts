@@ -70,5 +70,13 @@ describe("ship24", () => {
     expect(n.currentStatus).toBe("DELIVERED"); expect(n.events[0].status).toBe("PICKED_UP"); expect(n.carrier.name).toContain("delhivery"); });
   it("is a fallback, never a sure detection", async () => { expect((await ship24.detect("X")).confidence).toBeLessThan(0.6); });
 });
+import { ekart } from "@/lib/carriers/ekart";
+describe("ekart", () => {
+  it("detects Ekart prefixes only", async () => { expect((await ekart.detect("FMPP1234567890")).confidence).toBeGreaterThanOrEqual(0.6); expect((await ekart.detect("123456789012")).confidence).toBe(0); });
+  it("normalizes ms timestamps, events and EDD", () => {
+    const n = ekart.normalize({ carrier: "ekart", latencyMs: 1, payload: { _id: "FMPP1", edd: Date.UTC(2026, 10, 30), track: { status: "Out For Delivery", ctime: Date.UTC(2026, 10, 28), desc: "Out for delivery",
+      details: [{ status: "In Transit", ctime: Date.UTC(2026, 10, 27), desc: "Shipment dispatched", location: "Mumbai" }, { status: "Picked Up", ctime: Date.UTC(2026, 10, 26), desc: "Picked up", location: "Pune" }] } } }, "FMPP1");
+    expect(n.currentStatus).toBe("OUT_FOR_DELIVERY"); expect(n.events.map(e => e.status)).toEqual(["PICKED_UP", "IN_TRANSIT"]); expect(n.origin).toBe("Pune"); expect(n.estimatedDeliveryAt).toBe("2026-11-30T00:00:00.000Z"); });
+});
 describe("via ship24", () => { it("routes carriers without adapters to Ship24, which is not configured here", async () => {
-  delete process.env.SHIP24_API_KEY; for (const c of ["ekart", "shadowfax", "dtdc"]) await expect(track("123456789012", c)).rejects.toMatchObject({ code: "UNSUPPORTED_CARRIER" }); }); });
+  delete process.env.SHIP24_API_KEY; for (const c of ["bluedart", "shadowfax", "dtdc"]) await expect(track("123456789012", c)).rejects.toMatchObject({ code: "UNSUPPORTED_CARRIER" }); }); });
