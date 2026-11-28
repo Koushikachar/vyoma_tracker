@@ -70,13 +70,29 @@ describe("ship24", () => {
     expect(n.currentStatus).toBe("DELIVERED"); expect(n.events[0].status).toBe("PICKED_UP"); expect(n.carrier.name).toContain("delhivery"); });
   it("is a fallback, never a sure detection", async () => { expect((await ship24.detect("X")).confidence).toBeLessThan(0.6); });
 });
-import { ekart } from "@/lib/carriers/ekart";
+import { ekart, parseEkartCred } from "@/lib/carriers/ekart";
 describe("ekart", () => {
-  it("detects Ekart prefixes only", async () => { expect((await ekart.detect("FMPP1234567890")).confidence).toBeGreaterThanOrEqual(0.6); expect((await ekart.detect("123456789012")).confidence).toBe(0); });
+  it("detects Ekart prefixes only", async () => { expect((await ekart.detect("FMPP1234567890")).confidence).toBeGreaterThanOrEqual(0.6); expect((await ekart.detect("LUAP0001234567")).confidence).toBeGreaterThanOrEqual(0.6); expect((await ekart.detect("123456789012")).confidence).toBe(0); });
   it("normalizes ms timestamps, events and EDD", () => {
     const n = ekart.normalize({ carrier: "ekart", latencyMs: 1, payload: { _id: "FMPP1", edd: Date.UTC(2026, 10, 30), track: { status: "Out For Delivery", ctime: Date.UTC(2026, 10, 28), desc: "Out for delivery",
       details: [{ status: "In Transit", ctime: Date.UTC(2026, 10, 27), desc: "Shipment dispatched", location: "Mumbai" }, { status: "Picked Up", ctime: Date.UTC(2026, 10, 26), desc: "Picked up", location: "Pune" }] } } }, "FMPP1");
     expect(n.currentStatus).toBe("OUT_FOR_DELIVERY"); expect(n.events.map(e => e.status)).toEqual(["PICKED_UP", "IN_TRANSIT"]); expect(n.origin).toBe("Pune"); expect(n.estimatedDeliveryAt).toBe("2026-11-30T00:00:00.000Z"); });
+  it("parses account credentials (password may contain ':') and legacy tokens", () => {
+    expect(parseEkartCred("CID:user@x.in:pa:ss")).toEqual({ clientId: "CID", username: "user@x.in", password: "pa:ss" }); expect(parseEkartCred("tok123")).toEqual({ token: "tok123" }); });
+  it("normalizes the account (elite) response, IST dates and delivered flag", () => {
+    const n = ekart.normalize({ carrier: "ekart", latencyMs: 1, payload: { kind: "elite", entry: { delivered: true, expected_delivery_date: "2026-11-30 23:59:59",
+      history: [{ status: "Delivered", event_date: "2026-11-29 18:00:00", public_description: "Delivered to customer", city: "Bengaluru" }, { status: "Shipment picked up", event_date_iso8601: "2026-11-26T10:00:00+05:30", city: "Pune" }] } } }, "WB1");
+    expect(n.currentStatus).toBe("DELIVERED"); expect(n.events.map(e => e.status)).toEqual(["PICKED_UP", "DELIVERED"]); expect(n.events[1].eventTime).toBe("2026-11-29T12:30:00.000Z"); expect(n.origin).toBe("Pune"); expect(n.estimatedDeliveryAt).toBe("2026-11-30T18:29:59.000Z"); });
+  it("signs in once with the client ID, reuses the token, and tracks via the account endpoint", async () => {
+    const env = { ...process.env }; Object.assign(process.env, { EKART_CLIENT_ID: "CID", EKART_USERNAME: "u", EKART_PASSWORD: "p" });
+    const calls: string[] = []; const orig = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => { calls.push(`${init?.method ?? "GET"} ${new URL(url).pathname}`);
+      if (url.includes("/auth/token/CID")) return new Response(JSON.stringify({ access_token: "T1", expires_in: 86400 }));
+      expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer T1");
+      return new Response(JSON.stringify({ WB9: { history: [{ status: "In Transit", event_date: "2026-11-27 09:00:00", city: "Nagpur" }] } })); }) as typeof fetch;
+    try { const a = await ekart.fetchTracking("WB9"); await ekart.fetchTracking("WB9");
+      expect((a.payload as any).kind).toBe("elite"); expect(calls.filter(c => c.includes("/auth/token/")).length).toBe(1); expect(calls).toContain("GET /data/v1/elite/track/WB9"); }
+    finally { globalThis.fetch = orig; process.env = env; } });
 });
 describe("via ship24", () => { it("routes carriers without adapters to Ship24, which is not configured here", async () => {
   delete process.env.SHIP24_API_KEY; for (const c of ["bluedart", "shadowfax", "dtdc"]) await expect(track("123456789012", c)).rejects.toMatchObject({ code: "UNSUPPORTED_CARRIER" }); }); });
