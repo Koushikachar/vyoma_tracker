@@ -10,8 +10,7 @@ import { TrackingError, CarrierAdapter, NormalizedShipment } from "../carriers/t
 export const trackingIdSchema = z.string().trim().regex(/^[A-Za-z0-9-]{6,40}$/);
 export const hashId = (id: string) => createHash("sha256").update(id).digest("hex").slice(0, 16);
 const CONFIDENCE_MIN = 0.6;
-// Carriers without their own adapter are looked up through Ship24, which detects the courier itself.
-const VIA_SHIP24 = new Set(CATALOG.filter(c => c.kind === "ship24").map(c => c.code));
+const KNOWN = new Set(CATALOG.map(c => c.code));
 export type TrackMeta = { cached: boolean; stale: boolean; lastCarrierSyncAt: string };
 
 // One carrier: saved-result cache, live lookup, and last-known-data fallback if the carrier is down.
@@ -35,7 +34,8 @@ export async function track(rawId: string, carrierCode?: string, opts: { refresh
   const id = parsed.data; await loadCredentials(); const cfg = await getSettings();
   if (cfg.maintenanceMode) throw new TrackingError("PROVIDER_UNAVAILABLE", 503, "maintenance");
   let cands: { a: CarrierAdapter; confidence: number }[];
-  if (carrierCode) { const a = getAdapter(VIA_SHIP24.has(carrierCode) ? "ship24" : carrierCode); if (!a) throw new TrackingError("UNSUPPORTED_CARRIER", 400); cands = [{ a, confidence: 1 }]; }
+  if (carrierCode) { // the carrier's own connection first; Ship24 covers carriers without one and shipments that are not on our account
+    const found = new Set([getAdapter(carrierCode), KNOWN.has(carrierCode) ? getAdapter("ship24") : undefined].filter(a => !!a)); if (!found.size) throw new TrackingError("UNSUPPORTED_CARRIER", 400); cands = [...found].map(a => ({ a, confidence: 1 })); }
   else {
     const scored = await Promise.all(listAdapters().filter(a => a.isConfigured()).map(async a => ({ a, confidence: (await a.detect(id)).confidence })));
     const sure = scored.filter(x => x.confidence >= CONFIDENCE_MIN).sort((x, y) => y.confidence - x.confidence);

@@ -1,4 +1,5 @@
 import { getCred, safeBaseUrl } from "../credentials";
+import { istDate } from "../http";
 import { CarrierAdapter, TrackingError, VyomaStatus, NormalizedEvent } from "../types";
 // Ekart Elite, tracked through YOUR merchant account. UNVERIFIED against a live account: written to the Ekart Elite API as
 // documented in a community client (github.com/entanglesoftware/ekart). Test with a real waybill before trusting the mapping.
@@ -14,8 +15,6 @@ const RULES: [RegExp, VyomaStatus][] = [
 ];
 export const mapEkart = (s: string): VyomaStatus => RULES.find(([r]) => r.test(s))?.[1] ?? "UNKNOWN";
 const iso = (ms?: number) => (ms ? new Date(ms).toISOString() : undefined);
-// Elite dates come as "2026-11-27 14:05:00" (Indian time) or ISO-8601.
-const istDate = (s?: string) => { if (!s) return undefined; const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) || s.includes("T") ? s : `${s.replace(" ", "T")}+05:30`); return isNaN(+d) ? undefined : d.toISOString(); };
 
 export type EkartCreds = { clientId: string; username: string; password: string } | { token: string };
 export const parseEkartCred = (raw: string): EkartCreds => { const p = raw.split(":"); return p.length >= 3 ? { clientId: p[0], username: p[1], password: p.slice(2).join(":") } : { token: raw }; }; // password may contain ':'

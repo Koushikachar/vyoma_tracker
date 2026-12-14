@@ -1,4 +1,6 @@
 import { TrackingError } from "./types";
+// Indian couriers send local times, often without a timezone: "2026-11-27 14:05:00" means IST. Unreadable values become undefined.
+export const istDate = (s?: string | null) => { if (!s) return undefined; const d = new Date(/([zZ]|[+-]\d\d:?\d\d)$/.test(s) ? s : `${s.trim().replace(" ", "T")}${s.trim().length <= 10 ? "T00:00:00" : ""}+05:30`); return isNaN(+d) ? undefined : d.toISOString(); };
 // Shared carrier HTTP call: timeouts and HTTP errors become safe VYOMA errors (details stay internal).
 export async function http(url: string, init: RequestInit = {}, timeoutMs = 8000): Promise<any> {
   let res: Response;

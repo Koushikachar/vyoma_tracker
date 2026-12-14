@@ -3,8 +3,18 @@ import { decrypt } from "@/lib/encryption/aes";
 type Cred = { token: string; baseUrl?: string };
 const clean = (t?: string) => t?.trim().replace(/^Bearer\s+/i, "") || undefined; // pasted keys often carry spaces/newlines or a "Bearer " prefix
 const envToken = (code: string) => clean(envTokenRaw(code));
-const envTokenRaw = (code: string) => { const e = process.env; switch (code) { case "ekart": return e.EKART_CLIENT_ID && e.EKART_USERNAME && e.EKART_PASSWORD ? `${e.EKART_CLIENT_ID.trim()}:${e.EKART_USERNAME.trim()}:${e.EKART_PASSWORD}` : e.EKART_API_KEY; // account login, or a ready-made token case "delhivery": return e.DELHIVERY_API_KEY; case "ship24": return e.SHIP24_API_KEY; case "dhl": return e.DHL_API_KEY;
-  case "fedex": return e.FEDEX_API_KEY && e.FEDEX_API_SECRET ? `${e.FEDEX_API_KEY}:${e.FEDEX_API_SECRET}` : undefined; case "ups": return e.UPS_CLIENT_ID && e.UPS_CLIENT_SECRET ? `${e.UPS_CLIENT_ID}:${e.UPS_CLIENT_SECRET}` : undefined; } };
+// One case per line: a comment in the middle of a one-line switch once silently disabled every case after it.
+const envTokenRaw = (code: string) => { const e = process.env; const pair = (x?: string, y?: string) => (x && y ? `${x.trim()}:${y}` : undefined);
+  switch (code) {
+    case "ekart": return e.EKART_CLIENT_ID && e.EKART_USERNAME && e.EKART_PASSWORD ? `${e.EKART_CLIENT_ID.trim()}:${e.EKART_USERNAME.trim()}:${e.EKART_PASSWORD}` : e.EKART_API_KEY; // account login, or a ready-made token
+    case "delhivery": return e.DELHIVERY_API_KEY;
+    case "delhivery_b2b": return pair(e.DELHIVERY_B2B_USERNAME, e.DELHIVERY_B2B_PASSWORD); // env only: no admin-panel field yet
+    case "xpressbees": return pair(e.XPRESSBEES_EMAIL, e.XPRESSBEES_PASSWORD);
+    case "ship24": return e.SHIP24_API_KEY;
+    case "dhl": return e.DHL_API_KEY;
+    case "fedex": return pair(e.FEDEX_API_KEY, e.FEDEX_API_SECRET);
+    case "ups": return pair(e.UPS_CLIENT_ID, e.UPS_CLIENT_SECRET);
+  } };
 let db = new Map<string, Cred>(); let loadedAt = 0;
 export const invalidateCredentials = () => { loadedAt = 0; };
 export function safeBaseUrl(u: string | null | undefined, domain: string) {
