@@ -17,6 +17,7 @@ jobs:
       # `npm ci` needs a committed package-lock.json (run `npm install` once locally and commit it): reproducible, tamper-evident installs.
       - run: npm ci --no-audit --no-fund
       - run: npx prisma generate
+      - run: npx next typegen            # writes next-env.d.ts (git-ignored), which declares image imports
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npm audit --omit=dev --audit-level=high
