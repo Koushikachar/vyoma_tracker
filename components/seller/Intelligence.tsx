@@ -1,6 +1,6 @@
 "use client";
 import { stats } from "@/components/seller/Analytics";
-export type View = "today" | "orders" | "ndr" | "analytics" | "cod" | "weight" | "plans" | "connections" | "team" | "courier" | "notifications";
+export type View = "today" | "ship" | "orders" | "ndr" | "analytics" | "cod" | "weight" | "plans" | "connections" | "team" | "courier" | "notifications";
 type O = { orderNo: string; paymentType: string; amount: number; awb: string | null; carrierCode: string | null; carrierName: string | null; status: string; riskLevel: string; createdAt: string; shippedAt: string | null; deliveredAt: string | null };
 type C = { orderNo: string; status: string; createdAt: string };
 type Insight = { id: string; sev: 0 | 1 | 2; title: string; detail: string; evidence: string[]; count: number; action: string; go: [View, string?] };
@@ -17,7 +17,7 @@ function build(orders: O[], cases: C[]): Insight[] {
   for (const [k, l] of g) { const s = stats(l, new Set()); if (s.done >= 10 && s.deliveryPct != null && s.deliveryPct < 75) add({ id: `c-${k}`, sev: 1, title: `${k} delivered only ${Math.round(s.deliveryPct)}% of completed shipments`, detail: `Based on ${s.done} completed shipments.`, evidence: [], count: s.done, action: "Compare couriers in Analytics before your next batch.", go: ["analytics"] }); }
   const cod = orders.filter(o => o.paymentType === "COD" && o.status === "DELIVERED" && Date.now() - +new Date(o.deliveredAt ?? o.createdAt) > 10 * DAY);
   add({ id: "cod", sev: 1, title: `${cod.length} delivered COD order${cod.length === 1 ? "" : "s"} (₹${cod.reduce((s, o) => s + o.amount, 0).toLocaleString("en-IN")}) delivered over 10 days ago`, detail: "The money may not have reached you yet.", evidence: cod.map(o => o.orderNo), action: "Upload the courier's settlement file in the COD tab to check.", go: ["cod"] });
-  const none = orders.filter(o => !o.awb && o.status === "NEW"); add({ id: "none", sev: 2, title: `${none.length} order${none.length === 1 ? " has" : "s have"} no tracking number`, detail: "They cannot be tracked or counted yet.", evidence: none.map(o => o.orderNo), action: "Add the AWB once the order ships.", go: ["orders", "NEW"] });
+  const none = orders.filter(o => !o.awb && o.status === "NEW"); add({ id: "none", sev: 2, title: `${none.length} order${none.length === 1 ? " has" : "s have"} no tracking number`, detail: "They cannot be tracked or counted yet.", evidence: none.map(o => o.orderNo), action: "Compare couriers and book them in the Ship tab.", go: ["ship"] });
   return out.sort((a, b) => a.sev - b.sev);
 }
 export default function Intelligence({ orders, cases, go }: { orders: O[]; cases: C[]; go: (v: View, filter?: string) => void }) {

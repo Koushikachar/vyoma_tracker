@@ -18,6 +18,6 @@ export const activePlan = (m: { plan: string; planUntil: Date | null }): Plan =>
 const EXTRA: Record<Plan, string[]> = {
   FREE: ["Order dashboard and CSV import", "Live tracking and RTO risk labels"],
   GROWTH: ["Branded tracking page and logo", "NDR inbox with customer links", "Courier analytics", "Shipment status notifications"],
-  SCALE: ["Daily action list", "COD reconciliation and weight checks", "Courier comparison from your own rate cards"],
+  SCALE: ["Daily action list", "COD reconciliation and weight checks", "Compare live courier prices and book shipments", "Courier comparison from your own rate cards"],
 };
 export const planFeatures = (k: Plan, i: { orders: number; seats: number }) => [`Up to ${i.orders.toLocaleString("en-IN")} orders`, i.seats === 1 ? "Just you (1 seat)" : `${i.seats} team seats`, ...EXTRA[k]];

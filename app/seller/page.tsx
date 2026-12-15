@@ -36,7 +36,7 @@ export default async function SellerPage({ searchParams }: { searchParams: Promi
     prisma.ndrCase.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { order: true } }),
     Promise.resolve(q),
   ]);
-  const conn = { delhivery: cx.some(c => c.kind === "DELHIVERY"), xpressbees: cx.some(c => c.kind === "XPRESSBEES"), woo: cx.find(c => c.kind === "WOOCOMMERCE")?.shopUrl ?? null, wooSynced: cx.find(c => c.kind === "WOOCOMMERCE")?.lastSyncAt?.toISOString() ?? null };
+  const conn = { delhivery: cx.some(c => c.kind === "DELHIVERY"), xpressbees: cx.some(c => c.kind === "XPRESSBEES"), ekart: cx.some(c => c.kind === "EKART"), woo: cx.find(c => c.kind === "WOOCOMMERCE")?.shopUrl ?? null, wooSynced: cx.find(c => c.kind === "WOOCOMMERCE")?.lastSyncAt?.toISOString() ?? null };
   const codSaved = codRows.map(c => ({ id: c.id, awb: c.awb, orderNo: c.orderNo, expected: Number(c.expected), received: Number(c.received), diff: Number(c.diff), ref: c.ref, kind: c.kind, status: c.status, note: c.note }));
   const weightSaved = wRows.map(c => ({ id: c.id, awb: c.awb, billedKg: c.billedKg, expectedKg: c.expectedKg, excessKg: c.excessKg, reason: c.reason, status: c.status, note: c.note }));
   const rates = rateRows.map(c => ({ id: c.id, courier: c.courier, baseRate: Number(c.baseRate), baseKg: c.baseKg, extraRate: Number(c.extraRate), extraKg: c.extraKg, codFee: Number(c.codFee), codPercent: c.codPercent, etaDays: c.etaDays, maxKg: c.maxKg, codAllowed: c.codAllowed, pincodePrefixes: c.pincodePrefixes }));

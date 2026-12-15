@@ -12,8 +12,8 @@ const statusOf = (code: unknown, text: string): VyomaStatus => CODES[String(code
 // Keyed by email AND password, so a wrong password can never reuse another login's token.
 const tokens = new Map<string, { token: string; exp: number }>();
 const keyOf = (email: string, password: string) => createHash("sha256").update(`${email}\n${password}`).digest("hex");
-async function call(path: string, init: RequestInit) {
-  let res: Response; try { res = await fetch(`${BASE}${path}`, { ...init, signal: AbortSignal.timeout(8000), cache: "no-store" }); } catch { throw new TrackingError("PROVIDER_UNAVAILABLE", 504, "timeout/network"); }
+async function call(path: string, init: RequestInit, timeoutMs = 8000) {
+  let res: Response; try { res = await fetch(`${BASE}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" }); } catch { throw new TrackingError("PROVIDER_UNAVAILABLE", 504, "timeout/network"); }
   if (res.status === 429) throw new TrackingError("RATE_LIMITED", 429, "carrier 429");
   return { http: res.status, body: await res.json().catch(() => null) as any }; // this API answers validation errors with HTTP 404, so callers read body.status
 }
@@ -24,8 +24,8 @@ export async function xbLogin(email: string, password: string, force = false) {
   if (body?.status !== true || typeof token !== "string") throw new TrackingError("PROVIDER_UNAVAILABLE", 503, `xpressbees login HTTP ${http} (check email / password)`);
   tokens.set(key, { token, exp: Date.now() + 3600_000 }); return token; // tokens live 3 hours; one re-login on 401
 }
-export async function xbCall(email: string, password: string, path: string, json?: object) {
-  const go = async (force: boolean) => call(path, { method: json ? "POST" : "GET", headers: { "content-type": "application/json", Authorization: `Bearer ${await xbLogin(email, password, force)}` }, body: json && JSON.stringify(json) });
+export async function xbCall(email: string, password: string, path: string, json?: object, timeoutMs?: number) {
+  const go = async (force: boolean) => call(path, { method: json ? "POST" : "GET", headers: { "content-type": "application/json", Authorization: `Bearer ${await xbLogin(email, password, force)}` }, body: json && JSON.stringify(json) }, timeoutMs);
   const r = await go(false); return r.http === 401 ? go(true) : r;
 }
 export const splitCred = (raw: string) => { const i = raw.indexOf(":"); return { email: raw.slice(0, i), password: raw.slice(i + 1) }; }; // the password may contain ':'

@@ -1,8 +1,8 @@
+import { createHash } from "crypto";
 import { getCred, safeBaseUrl } from "../credentials";
 import { istDate } from "../http";
 import { CarrierAdapter, TrackingError, VyomaStatus, NormalizedEvent } from "../types";
-// Ekart Elite, tracked through YOUR merchant account. UNVERIFIED against a live account: written to the Ekart Elite API as
-// documented in a community client (github.com/entanglesoftware/ekart). Test with a real waybill before trusting the mapping.
+// Ekart Elite, tracked through YOUR merchant account. Checked live with real waybills. Official docs: https://app.elite.ekartlogistics.in/api/docs
 //   1. POST /integrations/v2/auth/token/{CLIENT_ID}  {username, password}  -> access_token (about 24h), cached below
 //   2. GET  /data/v1/elite/track/{waybill}  "Authorization: Bearer <token>"  -> shipments booked on your account
 //   3. If the account lookup finds nothing, the public GET /api/v1/track/{id} is tried as a fallback.
@@ -19,18 +19,24 @@ const iso = (ms?: number) => (ms ? new Date(ms).toISOString() : undefined);
 export type EkartCreds = { clientId: string; username: string; password: string } | { token: string };
 export const parseEkartCred = (raw: string): EkartCreds => { const p = raw.split(":"); return p.length >= 3 ? { clientId: p[0], username: p[1], password: p.slice(2).join(":") } : { token: raw }; }; // password may contain ':'
 
-let cached: { key: string; token: string; exp: number } | null = null;
+const cache = new Map<string, { token: string; exp: number }>(); // the key includes the password, so a wrong password can never reuse another login's token
 async function accessToken(base: string, c: EkartCreds, force = false) {
   if ("token" in c) return c.token;
-  const key = `${c.clientId}:${c.username}`;
-  if (!force && cached?.key === key && cached.exp > Date.now() + 5 * 60_000) return cached.token;
+  const key = createHash("sha256").update(JSON.stringify(c)).digest("hex"), cached = cache.get(key);
+  if (!force && cached && cached.exp > Date.now() + 5 * 60_000) return cached.token;
   let res: Response;
   try { res = await fetch(`${base}/integrations/v2/auth/token/${encodeURIComponent(c.clientId)}`, { method: "POST", headers: { "content-type": "application/json", Accept: "application/json" }, body: JSON.stringify({ username: c.username, password: c.password }), signal: AbortSignal.timeout(8000), cache: "no-store" }); }
   catch { throw new TrackingError("PROVIDER_UNAVAILABLE", 504, "ekart auth timeout/network"); }
   const j = await res.json().catch(() => null);
   if (!res.ok || !j?.access_token) throw new TrackingError("PROVIDER_UNAVAILABLE", 503, `ekart auth HTTP ${res.status} (check client ID / username / password)`);
-  cached = { key, token: String(j.access_token), exp: Date.now() + (Number(j.expires_in) || 86_400) * 1000 };
-  return cached.token;
+  cache.set(key, { token: String(j.access_token), exp: Date.now() + (Number(j.expires_in) || 86_400) * 1000 });
+  return String(j.access_token);
+}
+// Calls on a SELLER's own account (login "CLIENT_ID:USERNAME:PASSWORD"), for prices and booking.
+export const ekartLogin = (login: string, force = false) => accessToken(DEFAULT_BASE, parseEkartCred(login), force);
+export async function ekartCall(login: string, method: string, path: string, json?: object, timeoutMs = 10_000) {
+  const go = async (force: boolean) => fetch(DEFAULT_BASE + path, { method, body: json && JSON.stringify(json), headers: { "content-type": "application/json", Authorization: `Bearer ${await ekartLogin(login, force)}` }, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
+  const r = await go(false); return r.status === 401 ? go(true) : r;
 }
 const get = async (url: string, token?: string) => { try { return await fetch(url, { headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(8000), cache: "no-store" }); } catch { throw new TrackingError("PROVIDER_UNAVAILABLE", 504, "timeout/network"); } };
 const check = (res: Response) => { if (res.status === 429) throw new TrackingError("RATE_LIMITED", 429, "carrier 429"); if (!res.ok && res.status !== 404 && res.status !== 400) throw new TrackingError("PROVIDER_UNAVAILABLE", 503, `carrier HTTP ${res.status}`); };

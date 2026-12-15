@@ -10,12 +10,14 @@ import { assessRisk } from "@/lib/seller/risk";
 import { getPlans } from "@/lib/seller/plans-db";
 import { publicHttpsOrigin } from "@/lib/seller/safe-url";
 import { rateLimit } from "@/lib/tracking/rate-limit";
+import { ekartLogin } from "@/lib/carriers/ekart";
 import { xbLogin } from "@/lib/carriers/xpressbees";
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save-delhivery"), token: z.string().trim().min(8).max(200) }),
   z.object({ action: z.literal("save-xpressbees"), email: z.string().trim().email().max(200), password: z.string().min(4).max(200) }),
+  z.object({ action: z.literal("save-ekart"), clientId: z.string().trim().regex(/^[^:\s]{3,100}$/), username: z.string().trim().regex(/^[^:\s]{3,200}$/), password: z.string().min(4).max(200), gstin: z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/) }),
   z.object({ action: z.literal("connect-woo"), url: z.string().trim().max(200), key: z.string().trim().min(8).max(200), secret: z.string().trim().min(8).max(200) }),
-  z.object({ action: z.literal("sync-woo") }), z.object({ action: z.literal("disconnect"), kind: z.enum(["DELHIVERY", "XPRESSBEES", "WOOCOMMERCE"]) }),
+  z.object({ action: z.literal("sync-woo") }), z.object({ action: z.literal("disconnect"), kind: z.enum(["DELHIVERY", "XPRESSBEES", "EKART", "WOOCOMMERCE"]) }),
 ]);
 const fail = (message: string, status = 400) => NextResponse.json({ success: false, error: { message } }, { status });
 const ok = (x: object = {}) => NextResponse.json({ success: true, ...x });
@@ -28,13 +30,15 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return new NextResponse(null, { status: 403 }); // CSRF defence in depth (cookies are also SameSite=Lax)
   const m = await getMerchant(); if (!m) return fail("Please sign in.", 401); if (!m.verified) return fail("Please verify your email first.", 403);
   if (!canDo(m.role, "connections.write")) return fail("Your role does not allow this.", 403);
-  const p = body.safeParse(await req.json().catch(() => null)); if (!p.success) return fail("Please check the details."); const d = p.data;
+  const p = body.safeParse(await req.json().catch(() => null)); if (!p.success) return fail(p.error.issues.some(i => i.path[0] === "gstin") ? "Please check the GST number. It has 15 characters." : "Please check the details."); const d = p.data;
   if (!(await rateLimit(`conn:${m.id}`, 20, 60 * 60_000))) return fail("Too many requests. Please try again later.", 429);
   try {
     if (d.action === "disconnect") { await prisma.connection.deleteMany({ where: { merchantId: m.id, kind: d.kind } }); await audit(m.id, "connection.remove", "connection", undefined, d.kind); return ok(); }
     if (d.action === "save-delhivery") { await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "DELHIVERY" } }, create: { merchantId: m.id, kind: "DELHIVERY", encKey: encrypt(d.token) }, update: { encKey: encrypt(d.token) } }); await audit(m.id, "connection.save", "connection", undefined, "DELHIVERY"); return ok(); }
     if (d.action === "save-xpressbees") { try { await xbLogin(d.email, d.password, true); } catch { return fail("Xpressbees did not accept this email and password, or could not be reached."); } // prove the login works before saving
       const keys = { encKey: encrypt(d.email), encSecret: encrypt(d.password) }; await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "XPRESSBEES" } }, create: { merchantId: m.id, kind: "XPRESSBEES", ...keys }, update: keys }); await audit(m.id, "connection.save", "connection", undefined, "XPRESSBEES"); return ok(); }
+    if (d.action === "save-ekart") { const login = `${d.clientId}:${d.username}:${d.password}`; try { await ekartLogin(login, true); } catch { return fail("Ekart did not accept these details, or could not be reached."); } // prove the login works before saving
+      const keys = { encKey: encrypt(login), encSecret: encrypt(d.gstin) }; await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "EKART" } }, create: { merchantId: m.id, kind: "EKART", ...keys }, update: keys }); await audit(m.id, "connection.save", "connection", undefined, "EKART"); return ok(); }
     if (d.action === "connect-woo") { const origin = await publicHttpsOrigin(d.url); await woo(origin, d.key, d.secret, "per_page=1"); // prove the keys work before saving
       await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "WOOCOMMERCE" } }, create: { merchantId: m.id, kind: "WOOCOMMERCE", shopUrl: origin, encKey: encrypt(d.key), encSecret: encrypt(d.secret) }, update: { shopUrl: origin, encKey: encrypt(d.key), encSecret: encrypt(d.secret) } }); await audit(m.id, "connection.save", "connection", undefined, "WOOCOMMERCE"); return ok(); }
     const c = await prisma.connection.findUnique({ where: { merchantId_kind: { merchantId: m.id, kind: "WOOCOMMERCE" } } }); if (!c?.shopUrl || !c.encSecret) return fail("Connect your WooCommerce store first.");

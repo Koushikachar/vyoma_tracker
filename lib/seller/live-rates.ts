@@ -1,32 +1,54 @@
 import { xbCall } from "@/lib/carriers/xpressbees";
+import { ekartCall } from "@/lib/carriers/ekart";
+import { decrypt } from "@/lib/encryption/aes";
 import type { Quote } from "@/lib/seller/recommend";
 // Live prices from the SELLER's own courier accounts (Connections tab), never the platform's. A courier that fails or does not serve the
-// pincode is reported with the reason; a price is never guessed. Both couriers' prices were checked live.
-export type LiveShip = { origin: string; pincode: string; weightKg: number; cod: boolean; amount: number };
-export type LiveQuote = Omit<Quote, "perf"> & { carrier: string }; // carrier = name used to match the seller's own delivery history
+// pincode is reported with the reason; a price is never guessed. All three couriers' prices were checked live.
+export type LiveShip = { origin: string; pincode: string; weightKg: number; cod: boolean; amount: number; dims?: { l: number; b: number; h: number } }; // with dims, weightKg is the real weight; without, it is the billable weight
+export type LiveQuote = Omit<Quote, "perf"> & { carrier: string; service?: string }; // carrier = name used to match the seller's own delivery history; service = what to book (Delhivery mode or Xpressbees courier id)
 const num = (v: unknown) => { const n = v === null || v === "" || v === undefined ? NaN : Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 const no = (carrier: string, courier: string, reason: string): LiveQuote => ({ carrier, courier, eligible: false, reasons: [reason], cost: 0, etaDays: null, parts: "" });
+const PICKUP = (code: string) => `Does not collect from your pickup pincode ${code}`;
 const get = (path: string, token: string) => fetch(`https://track.delhivery.com${path}`, { headers: { Authorization: `Token ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
 
 export async function delhiveryQuotes(token: string, s: LiveShip): Promise<LiveQuote[]> {
-  const D = "Delhivery"; const grams = Math.ceil(s.weightKg * 1000);
+  const D = "Delhivery"; const vol = s.dims ? (s.dims.l * s.dims.b * s.dims.h) / 5000 : 0; const grams = Math.ceil(Math.max(s.weightKg, vol) * 1000);
   try {
-    const pin = await get(`/c/api/pin-codes/json/?filter_codes=${s.pincode}`, token);
+    const [pin, origin] = await Promise.all([s.pincode, s.origin].map(c => get(`/c/api/pin-codes/json/?filter_codes=${c}`, token)));
     if (pin.status === 401 || pin.status === 403) return [no(D, D, "Delhivery rejected your token")];
+    const from = (await origin.json().catch(() => null))?.delivery_codes; if (Array.isArray(from) && (!from.length || from[0]?.postal_code?.pickup === "N")) return [no(D, D, PICKUP(s.origin))];
     const codes = (await pin.json().catch(() => null))?.delivery_codes;
     if (Array.isArray(codes)) { if (!codes.length) return [no(D, D, "Does not deliver to this pincode")]; if (codes[0]?.postal_code?.[s.cod ? "cod" : "pre_paid"] === "N") return [no(D, D, s.cod ? "No COD at this pincode" : "No prepaid delivery at this pincode")]; }
     return await Promise.all((["S", "E"] as const).map(async md => { const name = `${D} ${md === "S" ? "Surface" : "Express"}`;
       const r = await get(`/api/kinko/v1/invoice/charges/.json?${new URLSearchParams({ md, ss: "Delivered", o_pin: s.origin, d_pin: s.pincode, cgm: String(grams), pt: s.cod ? "COD" : "Pre-paid", ...(s.cod ? { cod: String(s.amount) } : {}) })}`, token);
       const j = await r.json().catch(() => null); const cost = r.ok ? num((Array.isArray(j) ? j[0] : j)?.total_amount) : null;
-      return cost ? { carrier: D, courier: name, eligible: true, reasons: [], cost, etaDays: null, parts: `Live price for ${grams} g` } : no(D, name, "Delhivery did not return a price"); }));
+      return cost ? { carrier: D, courier: name, service: md, eligible: true, reasons: [], cost, etaDays: null, parts: `Live price for ${grams} g` } : no(D, name, "Delhivery did not return a price"); }));
   } catch { return [no(D, D, "Delhivery could not be reached")]; }
 }
 export async function xpressbeesQuotes(email: string, password: string, s: LiveShip): Promise<LiveQuote[]> {
   const X = "Xpressbees"; const grams = Math.ceil(s.weightKg * 1000);
   try {
-    const { body } = await xbCall(email, password, "/courier/serviceability", { origin: s.origin, destination: s.pincode, payment_type: s.cod ? "cod" : "prepaid", order_amount: String(s.amount || 1), weight: String(grams), length: "10", breadth: "10", height: "10" }); // size is fixed and small: the seller enters the billable weight
-    if (body?.status !== true || !Array.isArray(body.data)) return [no(X, X, String(body?.message ?? (typeof body?.data === "string" ? body.data : "No price returned")).slice(0, 120))];
-    const q = body.data.flatMap((c: any): LiveQuote[] => { const cost = num(c.total_charges); const name = String(c.name ?? "").trim(); return cost ? [{ carrier: X, courier: !name ? X : /xpress\s*bees/i.test(name) ? name : `${X} ${name}`, eligible: true, reasons: [], cost, etaDays: null, parts: `Live price${c.chargeable_weight ? `, charged for ${c.chargeable_weight} g` : ` for ${grams} g`}` }] : []; });
+    const { body } = await xbCall(email, password, "/courier/serviceability", { origin: s.origin, destination: s.pincode, payment_type: s.cod ? "cod" : "prepaid", order_amount: String(s.amount || 1), weight: String(grams), length: String(s.dims?.l ?? 10), breadth: String(s.dims?.b ?? 10), height: String(s.dims?.h ?? 10) }); // without dims the size is small, because the weight is already the billable one
+    if (body?.status !== true || !Array.isArray(body.data)) { const why = String(body?.message ?? (typeof body?.data === "string" ? body.data : "No price returned")); return [no(X, X, /origin pincode/i.test(why) ? PICKUP(s.origin) : why.slice(0, 120))]; }
+    const q = body.data.flatMap((c: any): LiveQuote[] => { const cost = num(c.total_charges); const name = String(c.name ?? "").trim(); return cost ? [{ carrier: X, service: String(c.id ?? ""), courier: !name ? X : /xpress\s*bees/i.test(name) ? name : `${X} ${name}`, eligible: true, reasons: [], cost, etaDays: null, parts: `Live price${c.chargeable_weight ? `, charged for ${c.chargeable_weight} g` : ` for ${grams} g`}` }] : []; });
     return q.length ? q : [no(X, X, "Does not deliver to this pincode")];
   } catch (e) { return [no(X, X, /login/.test(String((e as { internal?: string }).internal)) ? "Xpressbees rejected your login" : "Xpressbees could not be reached")]; }
 }
+// Ekart prices any pincode, even ones that do not exist, so coverage is checked first with its pincode call.
+export async function ekartQuotes(login: string, s: LiveShip): Promise<LiveQuote[]> {
+  const E = "Ekart"; const pin = async (code: string) => { const r = await ekartCall(login, "GET", `/api/v2/serviceability/${code}`); const j = await r.json().catch(() => null); if (!r.ok || typeof j?.status !== "boolean") throw new Error("pincode check failed"); return j.status ? j.details : null; };
+  try { const [a, b] = await Promise.all([pin(s.origin), pin(s.pincode)]);
+    if (!a?.forward_pickup) return [no(E, E, PICKUP(s.origin))]; if (!b?.forward_drop) return [no(E, E, "Does not deliver to this pincode")];
+    if (s.cod && !b.cod) return [no(E, E, "No COD at this pincode")]; if (s.cod && s.amount > Number(b.max_cod_amount)) return [no(E, E, `COD limit here is ₹${b.max_cod_amount}`)];
+  } catch (e) { return [no(E, E, /auth HTTP/.test(String((e as { internal?: string }).internal)) ? "Ekart rejected your login" : "Ekart could not be reached")]; }
+  return Promise.all((["SURFACE", "EXPRESS"] as const).map(async service => { const name = `${E} ${service === "SURFACE" ? "Surface" : "Express"}`;
+    try {
+      const r = await ekartCall(login, "POST", "/data/v3/serviceability", { pickupPincode: s.origin, dropPincode: s.pincode, length: String(Math.ceil(s.dims?.l ?? 10)), width: String(Math.ceil(s.dims?.b ?? 10)), height: String(Math.ceil(s.dims?.h ?? 10)), weight: String(Math.ceil(s.weightKg * 1000)), paymentType: s.cod ? "COD" : "Prepaid", serviceType: service, codAmount: s.cod ? String(s.amount) : "0", invoiceAmount: String(s.amount || 1) });
+      const j = await r.json().catch(() => null); if (!r.ok) return no(E, name, /rate card/i.test(j?.description ?? "") ? "Not in your Ekart rate card" : "Ekart did not return a price"); if (!Array.isArray(j) || !j.length) return no(E, name, "Not available for this parcel");
+      const best = j.map(x => ({ cost: num(x?.forwardDeliveredCharges?.totalForwardDeliveredEstimate), days: num(x?.tat?.max) })).filter(x => x.cost).sort((a, b) => a.cost! - b.cost!)[0];
+      return best ? { carrier: E, courier: name, service, eligible: true, reasons: [], cost: best.cost!, etaDays: best.days, parts: "Live price with tax" } : no(E, name, "Ekart did not return a price");
+    } catch { return no(E, name, "Ekart could not be reached"); } }));
+}
+export const COURIER_KINDS = ["DELHIVERY", "XPRESSBEES", "EKART"]; // Connection.kind values that give live prices and can be booked
+export const allQuotes = async (conns: { kind: string; encKey: string; encSecret: string | null }[], s: LiveShip) =>
+  (await Promise.all(conns.map(c => c.kind === "DELHIVERY" ? delhiveryQuotes(decrypt(c.encKey), s) : c.kind === "EKART" ? ekartQuotes(decrypt(c.encKey), s) : c.encSecret ? xpressbeesQuotes(decrypt(c.encKey), decrypt(c.encSecret), s) : []))).flat();
