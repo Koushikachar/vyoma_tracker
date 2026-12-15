@@ -4,7 +4,7 @@ import PageHeader from "@/components/PageHeader";
 export const metadata: Metadata = { title: "Integrations", description: "Which services Vyoma Route connects to, and what each needs." };
 const G = [
   [Radar, "Tracking", [["Ekart", "Your Ekart Elite account: client ID, username and password"], ["Ship24 (many couriers)", "Needs a Ship24 key and plan"], ["Delhivery", "B2C: your Delhivery One API token. B2B: your API username and password, tracked by LR number"], ["Xpressbees", "Your Xpressbees panel email and password"], ["DHL, FedEx, UPS", "Need each carrier's developer credentials"], ["Other Indian couriers", "Through Ship24 coverage; not guaranteed for every courier"]]],
-  [Truck, "Courier actions", [["Book, label and cancel", "Delhivery B2C, Xpressbees and Ekart, on the seller's own account (Scale plan)"], ["Delhivery re-attempt / address change", "Needs the seller's own Delhivery token"], ["Other couriers", "Not available yet. Handle manually in the courier's portal"]]],
+  [Truck, "Courier actions", [["Book, label and cancel", "B2C: Delhivery, Xpressbees and Ekart. B2B: Delhivery and Ekart. On the seller's own account (Scale plan)"], ["Delhivery re-attempt / address change", "Needs the seller's own Delhivery token"], ["Other couriers", "Not available yet. Handle manually in the courier's portal"]]],
   [MessageCircle, "Messaging", [["WhatsApp Business Platform", "Needs a Meta account, number and approved templates"], ["Email (SMTP)", "Used for account and password emails"]]],
   [Store, "Stores", [["WooCommerce", "Read-only API keys from the store"], ["Shopify", "Planned, not available yet"]]],
   [CreditCard, "Payments", [["Razorpay", "Needs Razorpay account and webhook set-up"]]],

@@ -1,13 +1,16 @@
+import { boxCount, type Box } from "@/lib/seller/live-rates";
+import { b2bCall, b2bLogin, isLrn } from "@/lib/carriers/delhivery/b2b";
 import { ekartCall, ekartLogin } from "@/lib/carriers/ekart";
 import { xbCall, xbLogin } from "@/lib/carriers/xpressbees";
 // Books, cancels and prints labels on the SELLER's own courier account, so the courier bills the seller directly.
 // Xpressbees and Ekart follow their official API docs. Delhivery follows its documented endpoints, cross-checked with two open-source clients.
 // shortcut: no real parcel has been booked through this yet, book and cancel one per courier before relying on it.
 export type Pickup = { name: string; contactName: string | null; phone: string | null; addressLine: string; city: string; state: string; pincode: string };
-export type Parcel = { orderNo: string; name: string; phone: string; address: string; city: string; state: string; pincode: string; product: string; qty: number; amount: number; cod: boolean; weightKg: number; l: number; b: number; h: number; gst?: number }; // gst = % included in the amount, needed by Ekart
+export type Parcel = { orderNo: string; name: string; phone: string; address: string; city: string; state: string; pincode: string; product: string; qty: number; amount: number; cod: boolean; weightKg: number; l: number; b: number; h: number; gst?: number; boxes?: Box[]; invoiceFile?: string; invoiceNo?: string; eway?: string; buyerGst?: string }; // gst = % included in the amount, needed by Ekart; boxes = B2B, where weightKg is the total; invoiceFile = base64 PDF, PNG or JPG
 export type Booked = { awb: string; courier: string; label: string | null };
 // sure = the courier clearly said no, so trying again is safe. Otherwise the parcel may exist and a retry could book (and bill) it twice.
-export class BookingError extends Error { constructor(message: string, public sure: boolean) { super(message); } }
+// job = a Delhivery B2B booking that is still running.
+export class BookingError extends Error { constructor(message: string, public sure: boolean, public job?: string) { super(message); } }
 export const phone10 = (p?: string | null) => { const d = (p ?? "").replace(/\D/g, "").slice(-10); return /^[6-9]\d{9}$/.test(d) ? d : null; };
 const DL = "https://track.delhivery.com";
 const clean = (v: string) => v.replace(/[&#%;\\\s]+/g, " ").trim(); // Delhivery rejects or truncates fields with these characters
@@ -61,9 +64,10 @@ export async function bookEkart(login: string, gstin: string, sellerName: string
     if (!known) { const a = await (await ekartCall(login, "POST", "/api/v2/address", { alias: from.name, phone: Number(phone), address_line1: from.addressLine, pincode: Number(from.pincode), city: from.city, state: from.state, country: "India" })).json().catch(() => null); if (a?.status !== true) throw new BookingError(`Ekart did not accept the pickup address: ${say(a?.remark, a?.description) || "no reason given"}`, true); }
   } catch (e) { throw e instanceof BookingError ? e : new BookingError(/auth HTTP/.test(String((e as { internal?: string }).internal)) ? "Ekart did not accept your login. Reconnect it in Connections." : "Ekart could not be reached. Nothing was booked.", true); }
   const tax = Math.round((p.amount * p.gst * 100) / (100 + p.gst)) / 100, net = Math.round((p.amount - tax) * 100) / 100; const size = (n: number) => Math.max(1, Math.ceil(n));
-  const json = { seller_name: sellerName, seller_address: `${from.addressLine}, ${from.city}, ${from.state} ${from.pincode}`, seller_gst_tin: gstin, consignee_gst_amount: 0, order_number: p.orderNo, invoice_number: p.orderNo, invoice_date: new Date(Date.now() + 19_800_000).toISOString().slice(0, 10), // date in India
+  const n = p.boxes ? boxCount(p.boxes) : 1; if (n > 20) throw new BookingError("Ekart takes up to 20 boxes in one shipment.", true);
+  const json = { seller_name: sellerName, seller_address: `${from.addressLine}, ${from.city}, ${from.state} ${from.pincode}`, seller_gst_tin: gstin, consignee_gst_amount: tax, order_number: p.orderNo, invoice_number: p.invoiceNo || p.orderNo, ...(p.eway ? { ewbn: p.eway } : {}), ...(p.buyerGst ? { consignee_gst_tin: p.buyerGst } : {}), invoice_date: new Date(Date.now() + 19_800_000).toISOString().slice(0, 10), // date in India
     consignee_name: p.name, consignee_alternate_phone: phone, /* Ekart refuses the customer's own number here */ payment_mode: p.cod ? "COD" : "Prepaid", category_of_goods: p.product, products_desc: p.product, total_amount: p.amount, tax_value: tax, taxable_amount: net, commodity_value: String(net), cod_amount: p.cod ? p.amount : 0, quantity: p.qty, return_reason: "",
-    weight: Number(grams(p)), length: size(p.l), width: size(p.b), height: size(p.h), service, drop_location: { name: p.name, address: p.address, city: p.city, state: p.state, country: "India", phone: Number(p.phone), pin: Number(p.pincode) }, pickup_location: { name: from.name }, return_location: { name: from.name } };
+    weight: Number(grams(p)), length: size(p.l), width: size(p.b), height: size(p.h), service, /* same fields as Ekart's own panel sends for several boxes */ ...(n > 1 ? { mps: true, length: undefined, width: undefined, height: undefined, total_package_count: n, packages: p.boxes!.map(b => ({ length: size(b.l), width: size(b.b), height: size(b.h), count: b.n, wbns: [] })), items: [{ product_name: p.product, description: p.product, quantity: p.qty, weight: Number(grams(p)), total_price: p.amount, total_tax: tax }] } : {}), drop_location: { name: p.name, address: p.address, city: p.city, state: p.state, country: "India", phone: Number(p.phone), pin: Number(p.pincode) }, pickup_location: { name: from.name }, return_location: { name: from.name } };
   let r: Response; try { r = await ekartCall(login, "PUT", `${EK}/create`, json, 20_000); } catch { throw new BookingError("Ekart did not answer in time.", false); }
   const b = await r.json().catch(() => null) as any; if (b?.status === true && b.tracking_id) return { awb: String(b.tracking_id), courier: "Ekart", label: null };
   if (r.status >= 500 || (r.ok && b?.status !== false)) throw new BookingError("Ekart sent an unclear answer.", false);
@@ -72,3 +76,50 @@ export async function bookEkart(login: string, gstin: string, sellerName: string
 export async function cancelEkart(login: string, awb: string) { const r = await ekartCall(login, "DELETE", `${EK}/cancel?tracking_id=${encodeURIComponent(awb)}`, undefined, 20_000).catch(() => null); const b = await r?.json().catch(() => null); return r?.ok === true && (b?.data?.[0]?.status ?? b?.status) === true; }
 // Ekart sends the PDF itself, not a link.
 export async function ekartLabel(login: string, awb: string) { const r = await ekartCall(login, "POST", `${EK}/label?json_only=false`, { ids: [awb] }, 20_000).catch(() => null); const pdf = r?.ok ? Buffer.from(await r.arrayBuffer()) : null; return pdf?.subarray(0, 5).toString() === "%PDF-" ? pdf.toString("base64") : null; }
+// Delhivery B2B books in the background: POST /manifest gives a job id, GET /manifest gives the LR number.
+// shortcut: the finished job's exact shape is not in the docs, so the LR is searched for by name; an answer we cannot read is treated as unclear, never as failed.
+const findLr = (x: any): string | null => { if (!x || typeof x !== "object") return null; for (const k of ["lrnum", "lrn", "lr_number"]) if (isLrn(String(x[k]))) return String(x[k]); for (const v of Object.values(x)) { const f = findLr(v); if (f) return f; } return null; };
+const failed = (x: any): boolean => !!x && typeof x === "object" && ((x.success === false) || /^(fail|error)/i.test(String(x.status ?? x.type ?? "")) || Object.values(x).some(failed));
+const reasons = (x: any): string[] => !x || typeof x !== "object" ? [] : Object.entries(x).flatMap(([k, v]) => typeof v === "string" && /^(reason|message|value|error|remark)/i.test(k) ? [v] : reasons(v));
+const refusedB2b = (why: string, pickup: string) => new BookingError(/warehouse|pickup.?location|facility/i.test(why) ? `Delhivery B2B does not know the pickup location "${pickup}". Press "Register pickup with Delhivery", then book again.` : `Delhivery refused: ${why || "no reason given"}`, true);
+// One look at a running booking: the LR number, null while it is still running (or unreadable), or a clear refusal.
+export async function checkB2bJob(cred: string, job: string, pickup = "you chose"): Promise<string | null> {
+  const s = await b2bCall(cred, "GET", `/manifest?job_id=${encodeURIComponent(job)}`, undefined, 6000).catch(() => null); if (s?.http !== 200) return null;
+  const lr = findLr(s.body), bad = failed(s.body?.data); if (bad && !lr) throw refusedB2b(say(reasons(s.body.data)), pickup); return bad ? null : lr;
+}
+export async function bookDelhiveryB2b(cred: string, p: Parcel, from: Pickup, waitMs = 3000): Promise<Booked> {
+  try { await b2bLogin(cred); } catch { throw new BookingError("Delhivery did not accept your B2B login, or could not be reached. Nothing was booked.", true); }
+  const form = new FormData(); const put = (k: string, v: unknown) => form.set(k, typeof v === "string" ? v : JSON.stringify(v)); const order = clean(p.orderNo), boxes = p.boxes?.length ? p.boxes : [{ n: 1, l: p.l, b: p.b, h: p.h }];
+  const file = p.invoiceFile ? Buffer.from(p.invoiceFile, "base64") : null; const type = !file ? null : file.subarray(0, 5).toString() === "%PDF-" ? ["application/pdf", "pdf"] : file.subarray(0, 4).toString("hex") === "89504e47" ? ["image/png", "png"] : file.subarray(0, 3).toString("hex") === "ffd8ff" ? ["image/jpeg", "jpg"] : null;
+  if (file && !type) throw new BookingError("The invoice must be a PDF, PNG or JPG file.", true);
+  put("pickup_location_name", from.name); put("payment_mode", p.cod ? "cod" : "prepaid"); if (p.cod) put("cod_amount", String(p.amount)); put("weight", grams(p)); put("enable_paperless_movement", file ? "True" : "False"); // without a file the paper invoice travels with the boxes
+  if (file) { put("doc_data", [{ doc_type: "INVOICE_COPY", doc_meta: { invoice_num: [p.invoiceNo || order] } }]); form.set("doc_file", new Blob([new Uint8Array(file)], { type: type![0] }), `invoice.${type![1]}`); }
+  put("dropoff_location", { consignee_name: clean(p.name), address: clean(p.address), city: clean(p.city), state: clean(p.state), zip: p.pincode, phone: p.phone, email: "" });
+  put("shipment_details", [{ order_id: order, box_count: boxCount(boxes), description: clean(p.product), weight: Number(grams(p)), waybills: [], master: false }]); put("dimensions", boxes.map(b => ({ box_count: b.n, length: b.l, width: b.b, height: b.h })));
+  put("invoices", [{ ewaybill: p.eway ?? "", inv_num: p.invoiceNo || order, inv_amt: p.amount, inv_qr_code: "" }]);
+  let r: Awaited<ReturnType<typeof b2bCall>>; try { r = await b2bCall(cred, "POST", "/manifest", form, 20_000); } catch { throw new BookingError("Delhivery did not answer in time.", false); }
+  if (r.http >= 400 && r.http < 500) throw refusedB2b(say(r.body?.error?.message, r.body?.message), from.name);
+  const job = r.body?.data?.job_id ?? r.body?.job_id ?? r.body?.request_id; if (r.http >= 300 || r.body?.success === false || typeof job !== "string") throw new BookingError("Delhivery sent an unclear answer.", false);
+  const end = Date.now() + 28_000; for (let i = 0; i < 8 && Date.now() < end; i++) { await new Promise(ok => setTimeout(ok, waitMs)); const lr = await checkB2bJob(cred, job, from.name); if (lr) return { awb: lr, courier: "Delhivery", label: null }; }
+  throw new BookingError("Delhivery accepted the booking but has not given the LR number yet.", false, job);
+}
+export async function registerB2bPickup(cred: string, from: Pickup) {
+  const phone = phone10(from.phone); if (!phone) throw new BookingError("Add a valid 10-digit phone to this pickup location first.", true);
+  const r = await b2bCall(cred, "POST", "/client-warehouse/create/", { name: from.name, pin_code: from.pincode, city: from.city, state: from.state, country: "India", address_details: { address: from.addressLine, contact_person: from.contactName || from.name, phone_number: phone }, same_as_fwd_add: true }, 20_000).catch(() => null);
+  if (r && r.http < 300 && r.body?.success !== false) return; const why = say(reasons(r?.body)); throw new BookingError(/already|exist/i.test(why) ? "This pickup is already registered with Delhivery B2B." : `Delhivery did not register the pickup${why ? `: ${why}` : "."}`, true);
+}
+export async function cancelDelhiveryB2b(cred: string, lr: string) { const r = await b2bCall(cred, "DELETE", `/lrn/cancel/${encodeURIComponent(lr)}`, undefined, 20_000).catch(() => null); return r?.http === 200 && r.body?.success === true; }
+// One PNG per box plus one for the documents. The links are on Delhivery's own API host.
+export async function b2bLabels(cred: string, lr: string): Promise<string[] | null> {
+  try { const urls = (await b2bCall(cred, "GET", `/label/get_urls/a4/${encodeURIComponent(lr)}`)).body?.data; if (!Array.isArray(urls) || !urls.length || urls.length > 40) return null; // 40 labels is about 3 MB, near the hosting reply limit
+    const img = await Promise.all(urls.map(async (u: string) => { const x = new URL(u); if (x.origin !== "https://ltl-clients-api.delhivery.com") return null; const b = await b2bCall(cred, "GET", x.pathname + x.search, undefined, 20_000); const s = String(typeof b.body?.data === "string" ? b.body.data : "").replace(/^data:image\/png;base64,/, ""); return s.startsWith("iVBOR") ? s : null; }));
+    return img.every(x => x) ? img as string[] : null; } catch { return null; }
+}
+// One Delhivery pickup covers every parcel at that address; Delhivery allows one open request per address per day, at most 7 days ahead.
+export async function requestPickup(b2b: boolean, cred: string, warehouse: string, date: string, time: string, count: number) {
+  const r = b2b ? await b2bCall(cred, "POST", "/pickup_requests", { client_warehouse: warehouse, pickup_date: date, start_time: `${time}:00`, expected_package_count: count }, 20_000).catch(() => null)
+    : await dl(cred, "/fm/request/new/", JSON.stringify({ pickup_location: warehouse, pickup_date: date, pickup_time: `${time}:00`, expected_package_count: count })).catch(() => null);
+  if (!r) throw new BookingError("Delhivery did not answer. Check your pickups in Delhivery One before trying again.", false);
+  if (r.http < 300 && r.body && r.body.success !== false && !r.body.error) return; const why = say(reasons(r.body));
+  throw new BookingError(/already/i.test(why) ? "A Delhivery pickup is already booked for this address. One pickup covers all your parcels there." : /warehouse|location/i.test(why) ? `Delhivery does not know the pickup location "${warehouse}". Press "Register pickup with Delhivery", then try again.` : `Delhivery did not accept the pickup${why ? `: ${why}` : "."}`, true);
+}

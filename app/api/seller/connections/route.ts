@@ -10,14 +10,16 @@ import { assessRisk } from "@/lib/seller/risk";
 import { getPlans } from "@/lib/seller/plans-db";
 import { publicHttpsOrigin } from "@/lib/seller/safe-url";
 import { rateLimit } from "@/lib/tracking/rate-limit";
+import { b2bLogin } from "@/lib/carriers/delhivery/b2b";
 import { ekartLogin } from "@/lib/carriers/ekart";
 import { xbLogin } from "@/lib/carriers/xpressbees";
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save-delhivery"), token: z.string().trim().min(8).max(200) }),
   z.object({ action: z.literal("save-xpressbees"), email: z.string().trim().email().max(200), password: z.string().min(4).max(200) }),
+  z.object({ action: z.literal("save-delhivery-b2b"), username: z.string().trim().regex(/^[^:\s]{3,100}$/), password: z.string().min(4).max(200) }),
   z.object({ action: z.literal("save-ekart"), clientId: z.string().trim().regex(/^[^:\s]{3,100}$/), username: z.string().trim().regex(/^[^:\s]{3,200}$/), password: z.string().min(4).max(200), gstin: z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/) }),
   z.object({ action: z.literal("connect-woo"), url: z.string().trim().max(200), key: z.string().trim().min(8).max(200), secret: z.string().trim().min(8).max(200) }),
-  z.object({ action: z.literal("sync-woo") }), z.object({ action: z.literal("disconnect"), kind: z.enum(["DELHIVERY", "XPRESSBEES", "EKART", "WOOCOMMERCE"]) }),
+  z.object({ action: z.literal("sync-woo") }), z.object({ action: z.literal("disconnect"), kind: z.enum(["DELHIVERY", "DELHIVERY_B2B", "XPRESSBEES", "EKART", "WOOCOMMERCE"]) }),
 ]);
 const fail = (message: string, status = 400) => NextResponse.json({ success: false, error: { message } }, { status });
 const ok = (x: object = {}) => NextResponse.json({ success: true, ...x });
@@ -37,6 +39,8 @@ export async function POST(req: NextRequest) {
     if (d.action === "save-delhivery") { await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "DELHIVERY" } }, create: { merchantId: m.id, kind: "DELHIVERY", encKey: encrypt(d.token) }, update: { encKey: encrypt(d.token) } }); await audit(m.id, "connection.save", "connection", undefined, "DELHIVERY"); return ok(); }
     if (d.action === "save-xpressbees") { try { await xbLogin(d.email, d.password, true); } catch { return fail("Xpressbees did not accept this email and password, or could not be reached."); } // prove the login works before saving
       const keys = { encKey: encrypt(d.email), encSecret: encrypt(d.password) }; await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "XPRESSBEES" } }, create: { merchantId: m.id, kind: "XPRESSBEES", ...keys }, update: keys }); await audit(m.id, "connection.save", "connection", undefined, "XPRESSBEES"); return ok(); }
+    if (d.action === "save-delhivery-b2b") { const cred = `${d.username}:${d.password}`; try { await b2bLogin(cred, true); } catch { return fail("Delhivery B2B did not accept this username and password, or could not be reached."); } // prove the login works before saving
+      const keys = { encKey: encrypt(cred) }; await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "DELHIVERY_B2B" } }, create: { merchantId: m.id, kind: "DELHIVERY_B2B", ...keys }, update: keys }); await audit(m.id, "connection.save", "connection", undefined, "DELHIVERY_B2B"); return ok(); }
     if (d.action === "save-ekart") { const login = `${d.clientId}:${d.username}:${d.password}`; try { await ekartLogin(login, true); } catch { return fail("Ekart did not accept these details, or could not be reached."); } // prove the login works before saving
       const keys = { encKey: encrypt(login), encSecret: encrypt(d.gstin) }; await prisma.connection.upsert({ where: { merchantId_kind: { merchantId: m.id, kind: "EKART" } }, create: { merchantId: m.id, kind: "EKART", ...keys }, update: keys }); await audit(m.id, "connection.save", "connection", undefined, "EKART"); return ok(); }
     if (d.action === "connect-woo") { const origin = await publicHttpsOrigin(d.url); await woo(origin, d.key, d.secret, "per_page=1"); // prove the keys work before saving

@@ -10,6 +10,7 @@ import { audit } from "@/lib/seller/audit";
 import { canDo } from "@/lib/seller/roles";
 import { getPlans } from "@/lib/seller/plans-db";
 import { refreshOrder } from "@/lib/seller/refresh";
+import { isLrn } from "@/lib/carriers/delhivery/b2b";
 import { assessRisk, bucket } from "@/lib/seller/risk";
 import { rateLimit } from "@/lib/tracking/rate-limit";
 import { track, trackingIdSchema } from "@/lib/tracking/service";
@@ -63,7 +64,7 @@ export async function POST(req: NextRequest) {
     // Delhivery NDR action API (asynchronous). Uses the SELLER's own Delhivery token, never the platform's.
     if (!/delhivery/i.test(`${c.order.carrierCode} ${c.order.carrierName}`)) return fail("Automatic re-attempt works for Delhivery shipments only. Please arrange it in your courier's portal.");
     const conn = await prisma.connection.findUnique({ where: { merchantId_kind: { merchantId: m.id, kind: "DELHIVERY" } } }); if (!conn) return fail("Connect your Delhivery account in the Connections tab first.");
-    if (!c.order.awb) return fail("This order has no tracking number.");
+    if (!c.order.awb) return fail("This order has no tracking number."); if (isLrn(c.order.awb)) return fail("Delhivery B2B shipments: please arrange the re-attempt in Delhivery One.");
     if (c.customerChoice !== "REATTEMPT" && c.customerChoice !== "UPDATE_ADDRESS") return fail("Wait until the customer asks for a re-attempt or sends a corrected address.");
     const add = (c.customerNote ?? "").replace(/\s+/g, " ").trim(); if (c.customerChoice === "UPDATE_ADDRESS" && add.length > 60) return fail("The corrected address is longer than Delhivery's 60-character limit. Please edit it in Delhivery One.");
     const item = c.customerChoice === "REATTEMPT" ? { waybill: c.order.awb, act: "RE-ATTEMPT" } : { waybill: c.order.awb, act: "EDIT_DETAILS", action_data: { add } };
