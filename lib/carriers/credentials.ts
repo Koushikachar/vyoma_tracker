@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "async_hooks";
 import { prisma } from "@/lib/db/prisma";
 import { decrypt } from "@/lib/encryption/aes";
 type Cred = { token: string; baseUrl?: string };
@@ -27,4 +28,7 @@ export async function loadCredentials() {
     for (const r of rows) { try { m.set(r.carrier.code, { token: clean(decrypt(r.encryptedToken)) ?? "", baseUrl: r.baseUrl ?? undefined }); } catch {} }
     db = m; loadedAt = Date.now(); } catch {}
 }
-export function getCred(code: string): Cred | undefined { const t = envToken(code); return t ? { token: t } : db.get(code); }
+// Runs one lookup with a seller's own login. Scoped to that async call, so parallel requests never see each other's login.
+const own = new AsyncLocalStorage<{ code: string; token: string }>();
+export const withCred = <T>(cred: { code: string; token: string } | undefined, f: () => T): T => (cred ? own.run(cred, f) : f());
+export function getCred(code: string): Cred | undefined { const s = own.getStore(); if (s?.code === code) return { token: s.token }; const t = envToken(code); return t ? { token: t } : db.get(code); }

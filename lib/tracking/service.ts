@@ -2,9 +2,10 @@ import { z } from "zod";
 import { createHash } from "crypto";
 import { listAdapters, getAdapter } from "../carriers/registry";
 import { CATALOG } from "../carriers/catalog";
-import { loadCredentials } from "../carriers/credentials";
+import { loadCredentials, withCred } from "../carriers/credentials";
 import { getSettings, Settings } from "../settings";
 import { loadCached } from "./persist";
+import { sellerLogins, SellerLogin } from "./seller-logins";
 import { TrackingError, CarrierAdapter, NormalizedShipment } from "../carriers/types";
 
 export const trackingIdSchema = z.string().trim().regex(/^[A-Za-z0-9-]{6,40}$/);
@@ -29,13 +30,13 @@ async function run(adapter: CarrierAdapter, id: string, confidence: number, cfg:
   }
 }
 
-export async function track(rawId: string, carrierCode?: string, opts: { refresh?: boolean } = {}) {
+export async function track(rawId: string, carrierCode?: string, opts: { refresh?: boolean; merchantId?: string } = {}) { // merchantId = the seller whose order this is
   const parsed = trackingIdSchema.safeParse(rawId); if (!parsed.success) throw new TrackingError("INVALID_TRACKING_ID", 400);
   const id = parsed.data; await loadCredentials(); const cfg = await getSettings();
   if (cfg.maintenanceMode) throw new TrackingError("PROVIDER_UNAVAILABLE", 503, "maintenance");
-  let cands: { a: CarrierAdapter; confidence: number }[];
+  let cands: { a: CarrierAdapter; confidence: number; cred?: SellerLogin["cred"] }[] = []; let none: TrackingError | undefined;
   if (carrierCode) { // the carrier's own connection first; Ship24 covers carriers without one and shipments that are not on our account
-    const found = new Set([getAdapter(carrierCode), KNOWN.has(carrierCode) ? getAdapter("ship24") : undefined].filter(a => !!a)); if (!found.size) throw new TrackingError("UNSUPPORTED_CARRIER", 400); cands = [...found].map(a => ({ a, confidence: 1 })); }
+    const found = new Set([getAdapter(carrierCode), KNOWN.has(carrierCode) ? getAdapter("ship24") : undefined].filter(a => !!a)); if (!found.size) none = new TrackingError("UNSUPPORTED_CARRIER", 400); cands = [...found].map(a => ({ a, confidence: 1 })); }
   else {
     const scored = await Promise.all(listAdapters().filter(a => a.isConfigured()).map(async a => ({ a, confidence: (await a.detect(id)).confidence })));
     const sure = scored.filter(x => x.confidence >= CONFIDENCE_MIN).sort((x, y) => y.confidence - x.confidence);
@@ -43,10 +44,13 @@ export async function track(rawId: string, carrierCode?: string, opts: { refresh
     else { // Not sure: try direct carriers whose number format matches (free), then the aggregator (Ship24) as the catch-all
       const guesses = scored.filter(x => x.confidence > 0 && !["ship24", "vyoma_test"].includes(x.a.code)).sort((x, y) => y.confidence - x.confidence); const agg = scored.find(x => x.a.code === "ship24");
       cands = [...guesses, ...(agg ? [{ a: agg.a, confidence: 0.5 }] : [])];
-      if (!cands.length) { const real = scored.filter(x => x.a.code !== "vyoma_test"); if (real.length === 1) cands = [{ a: real[0].a, confidence: 0.5 }]; else throw new TrackingError("CARRIER_REQUIRED", 422); }
+      if (!cands.length) { const real = scored.filter(x => x.a.code !== "vyoma_test"); if (real.length === 1) cands = [{ a: real[0].a, confidence: 0.5 }]; else none = new TrackingError("CARRIER_REQUIRED", 422); }
     }
   }
+  // Order of attempts: the seller's own login when we know whose order it is, our own accounts, then (public lookups) the seller who shipped it, and the paid Ship24 last.
+  const direct = cands.filter(c => c.a.code !== "ship24"), paid = cands.filter(c => c.a.code === "ship24"); const theirs = () => sellerLogins(id, carrierCode, opts.merchantId);
   let err: TrackingError | undefined;
-  for (const c of cands) { try { return await run(c.a, id, c.confidence, cfg, opts.refresh); } catch (e) { if (!(e instanceof TrackingError)) throw e; if (!err || err.code === "SHIPMENT_NOT_FOUND") err = e; } } // keep the most informative error
-  throw err!;
+  for (const group of opts.merchantId ? [theirs, () => direct, () => paid] : [() => direct, theirs, () => paid])
+    for (const c of await group() as typeof cands) { try { return await withCred(c.cred, () => run(c.a, id, c.confidence, cfg, opts.refresh)); } catch (e) { if (!(e instanceof TrackingError)) throw e; if (!err || err.code === "SHIPMENT_NOT_FOUND") err = e; } } // keep the most informative error
+  throw err ?? none ?? new TrackingError("CARRIER_REQUIRED", 422);
 }

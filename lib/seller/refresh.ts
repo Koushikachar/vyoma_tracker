@@ -8,7 +8,7 @@ import { toE164, waEnabled } from "@/lib/whatsapp";
 type O = { id: string; merchantId: string; awb: string | null; carrierCode: string | null; trackToken: string | null; phone: string | null; notifyOptIn: boolean; lastEvent: string | null };
 // One refresh, used by the "Refresh" button AND the background worker: update the order, open/close NDR cases, and log/queue customer messages.
 export async function refreshOrder(o: O) {
-  const r = await track(o.awb!, o.carrierCode ?? undefined, { refresh: true }); const detailed = r.shipment.currentStatus; const status = bucket(detailed); const ev = r.shipment.events;
+  const r = await track(o.awb!, o.carrierCode ?? undefined, { refresh: true, merchantId: o.merchantId }); const detailed = r.shipment.currentStatus; const status = bucket(detailed); const ev = r.shipment.events;
   await prisma.order.update({ where: { id: o.id }, data: { status, lastRefreshedAt: new Date(), carrierName: r.shipment.carrier.name, shippedAt: ev[0] ? new Date(ev[0].eventTime) : null, deliveredAt: status === "DELIVERED" && ev.length ? new Date(ev.at(-1)!.eventTime) : null, ...(status === "NDR" && !o.trackToken ? { trackToken: randomBytes(12).toString("base64url") } : {}) } });
   const open = await prisma.ndrCase.findFirst({ where: { orderId: o.id, status: { not: "RESOLVED" } } });
   if (status === "NDR" && !open) await prisma.ndrCase.create({ data: { merchantId: o.merchantId, orderId: o.id, reason: ev.at(-1)?.description?.slice(0, 200) ?? null } });
