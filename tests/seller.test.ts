@@ -18,9 +18,10 @@ describe("CSV", () => {
 });
 describe("plans", () => {
   const future = new Date(Date.now() + 864e5), past = new Date(Date.now() - 864e5);
-  it("keeps an active paid plan", () => expect(activePlan({ plan: "GROWTH", planUntil: future })).toBe("GROWTH"));
-  it("drops an expired plan to FREE", () => expect(activePlan({ plan: "SCALE", planUntil: past })).toBe("FREE"));
-  it("treats unknown or missing plans as FREE", () => { expect(activePlan({ plan: "HACK", planUntil: future })).toBe("FREE"); expect(activePlan({ plan: "GROWTH", planUntil: null })).toBe("FREE"); });
+  it("keeps an active paid plan", () => expect(activePlan({ plan: "GROWTH", planUntil: future }, true)).toBe("GROWTH"));
+  it("drops an expired plan to FREE", () => expect(activePlan({ plan: "SCALE", planUntil: past }, true)).toBe("FREE"));
+  it("treats unknown or missing plans as FREE", () => { expect(activePlan({ plan: "HACK", planUntil: future }, true)).toBe("FREE"); expect(activePlan({ plan: "GROWTH", planUntil: null }, true)).toBe("FREE"); });
+  it("gives everyone everything while plans are switched off", () => expect(activePlan({ plan: "FREE", planUntil: null })).toBe("SCALE"));
   it("has increasing order limits", () => expect(PLANS.FREE.orders < PLANS.GROWTH.orders && PLANS.GROWTH.orders < PLANS.SCALE.orders).toBe(true));
 });
 describe("weight", () => {
@@ -41,7 +42,7 @@ describe("booking", () => {
     expect(d.pickup_location).toEqual({ name: "Main Warehouse" }); expect(d.shipments[0]).toMatchObject({ order: "A 1", add: "12 MG Road near park", payment_mode: "COD", cod_amount: "999", weight: "500", shipping_mode: "Express" }); }));
   it("only a clear refusal is safe to retry; a timeout, crash or odd answer is not", async () => { const dl = () => bookDelhivery("t", p, from, "S"), xb = (mail: string) => bookXpressbees(mail, "p", p, from, "1");
     await net(() => J({ success: false, packages: [{ status: "Fail", remarks: ["Pincode not serviceable"] }] }), () => expect(dl()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("Pincode not serviceable") }));
-    await net(() => J({ success: false, rmk: "ClientWarehouse matching query does not exist." }), () => expect(dl()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("Register pickup") }));
+    await net(() => J({ success: false, rmk: "ClientWarehouse matching query does not exist." }), () => expect(dl()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("does not know the pickup location") }));
     await net(() => { throw new Error("timeout"); }, () => expect(dl()).rejects.toMatchObject({ sure: false })); await net(() => new Response("oops", { status: 502 }), () => expect(dl()).rejects.toMatchObject({ sure: false })); await net(() => J({}), () => expect(dl()).rejects.toMatchObject({ sure: false }));
     await net(u => u.endsWith("/users/login") ? J({ status: true, data: "T" }) : J({ status: false, message: "Low wallet balance" }), () => expect(xb("b1@b.in")).rejects.toMatchObject({ sure: true, message: expect.stringContaining("Low wallet") }));
     await net(u => { if (u.endsWith("/users/login")) return J({ status: true, data: "T" }); throw new Error("timeout"); }, () => expect(xb("b2@b.in")).rejects.toMatchObject({ sure: false })); await net(() => J({ status: false }, 401), () => expect(xb("b3@b.in")).rejects.toMatchObject({ sure: true })); });
@@ -71,7 +72,7 @@ describe("booking", () => {
     expect(f("weight")).toBe(30000); expect(f("shipment_details")[0]).toMatchObject({ box_count: 3, order_id: "A 1" }); expect(f("invoices")[0]).toMatchObject({ inv_num: "INV1", inv_amt: 999, ewaybill: "123456789012" }); expect(f("dimensions")).toEqual([{ box_count: 2, length: 20, width: 15, height: 5 }, { box_count: 1, length: 60, width: 40, height: 30 }]); expect(sent!.get("enable_paperless_movement")).toBe("True"); expect((sent!.get("doc_file") as File).name).toBe("invoice.pdf"); expect(sent!.get("payment_mode")).toBe("cod"); });
   it("delhivery b2b: only a clear refusal is safe to retry", async () => {
     await net(cargo(() => J({}), () => J({ success: false, error: { message: "Validation Error: ['weight: field required']" } }, 400)), () => expect(bb()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("weight") }));
-    await net(cargo(() => J({ success: true, data: { status: { type: "Complete", success: false, value: "ConfigurationError", reason: "Client warehouse not found" } } })), () => expect(bb()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("Register pickup") }));
+    await net(cargo(() => J({ success: true, data: { status: { type: "Complete", success: false, value: "ConfigurationError", reason: "Client warehouse not found" } } })), () => expect(bb()).rejects.toMatchObject({ sure: true, message: expect.stringContaining("does not know the pickup location") }));
     await net(cargo(() => J({ success: true, data: { status: { type: "Processing" } } })), () => expect(bb()).rejects.toMatchObject({ sure: false, job: "J1" })); await net(cargo(() => J({}), () => J({}, 502)), () => expect(bb()).rejects.toMatchObject({ sure: false })); await net(cargo(() => J({}, 500)), () => expect(bb()).rejects.toMatchObject({ sure: false })); });
   it("delhivery b2b: prices only where it really delivers; labels only from Delhivery; cancel needs a yes", async () => { const s = { origin: "576101", pincode: "110001", weightKg: 20, cod: false, amount: 20000, boxes: [{ n: 2, l: 40, b: 30, h: 30 }], dims: { l: 40, b: 30, h: 30 } };
     const q = (center: string) => (u: string) => u.endsWith("/ums/login") ? J({ data: { jwt: "T" } }) : u.includes("/pincode-service/") ? J({ data: { pincode_serviceability_data: [{ center: u.endsWith("110001") ? center : "Udupi" }] } }) : J({ data: { total: 855.5, charged_wt: 20 } });

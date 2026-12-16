@@ -1,11 +1,13 @@
 "use client";
+import { postJson } from "@/lib/post-json";
+import { CARD, INPUT } from "@/components/ui";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Saved from "@/components/seller/Saved";
 import { Upload, Download } from "lucide-react";
 import { chargeableWeight } from "@/lib/seller/weight";
 import { readCsv, pick, num, csvOut, cell } from "@/lib/seller/csv";
-const inp = "h-11 w-full min-w-0 rounded-xl border border-line bg-card px-3 text-sm text-fg outline-none placeholder:text-muted focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30";
+const inp = INPUT;
 const kg = (v: number) => `${(Math.round(v * 1000) / 1000).toString()} kg`;
 type SavedW = { id: string; awb: string; billedKg: number; expectedKg: number; excessKg: number; reason: string; status: string; note: string | null };
 export default function WeightTool({ saved, settings }: { saved: SavedW[]; settings: { divisor: number; slab: number; tolerance: number } }) {
@@ -23,13 +25,13 @@ export default function WeightTool({ saved, settings }: { saved: SavedW[]; setti
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => { const t = await e.target.files?.[0]?.text(); e.target.value = ""; if (!t) return; const r = readCsv(t); if (!r.length) return setErr("That file has no rows."); setErr(""); setRows(r.slice(0, 5000)); };
   const why = (o: (typeof out)[number]) => `Billed ${kg(o.billed)} but expected ${kg(o.expected)} (volumetric ${kg(o.vol)}, declared ${kg(o.a)}, ${S} kg slab)`;
   const router = useRouter(); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const post = async (b: object) => { const r = await fetch("/api/seller/records", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.json().catch(() => ({ success: false, error: { message: "Unexpected response." } })); };
+  const post = (b: object) => postJson("/api/seller/records", b);
   const saveCases = async () => { const j = await post({ action: "weight-save", settings: { divisor: D, slab: S, tolerance: T }, cases: flagged.map(o => ({ awb: o.awb, declaredKg: o.a, volumetricKg: o.vol, expectedKg: o.expected, billedKg: o.billed, reason: why(o) })) }); setMsg(j.success ? { ok: true, t: `${j.added} saved${j.skipped ? `, ${j.skipped} were already saved` : ""}. Your divisor, slab and tolerance were saved too.` } : { ok: false, t: j.error?.message ?? "Failed." }); if (j.success) router.refresh(); };
   const change = async (id: string, status: string, note: string) => { const j = await post({ action: "weight-status", id, status, note }); if (j.success) router.refresh(); else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); return !!j.success; };
   return (<section className="space-y-5" aria-label="Weight discrepancy">
     <p className="text-sm text-muted">Check whether a courier billed more weight than your declared size and weight justify. Set the divisor and slab from your courier contract.</p>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{[["Volumetric divisor", div, setDiv, "5000"], ["Slab (kg)", slab, setSlab, "0.5"], ["Tolerance (kg)", tol, setTol, "0.1"]].map(([l, v, f, p]: any) => <label key={l} className="text-xs text-muted">{l}<input className={`${inp} mt-1`} inputMode="decimal" value={v} onChange={e => f(e.target.value)} placeholder={p} /></label>)}</div>
-    <div className="rounded-2xl border border-line bg-card/70 p-4 backdrop-blur sm:p-5"><h2 className="font-semibold">Quick calculator</h2>
+    <div className={CARD}><h2 className="font-semibold">Quick calculator</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{([["l", "Length (cm)"], ["w", "Width (cm)"], ["h", "Height (cm)"], ["a", "Actual weight (kg)"]] as const).map(([k, p]) => <input key={k} className={inp} inputMode="decimal" placeholder={p} aria-label={p} value={c[k]} onChange={e => setC({ ...c, [k]: e.target.value })} />)}</div>
       {one && <p className="mt-3 text-sm">Volumetric <b>{kg(one.vol)}</b> · Chargeable weight <b className="text-brand">{kg(one.charge)}</b></p>}</div>
     <div className="flex flex-wrap gap-2"><button onClick={() => file.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-card/70 px-3.5 text-sm font-medium hover:border-brand"><Upload size={16} />Upload courier invoice CSV</button><input ref={file} type="file" accept=".csv,text/csv" hidden onChange={onFile} />

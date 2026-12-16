@@ -10,21 +10,15 @@ const PRINCIPLES: [string, string][] = [
   ["Nothing hidden", "The original carrier wording is always kept, one click away under “View carrier details”."],
 ];
 export default function Page() {
-  return (<main className="pb-20">
-    <PageHeader eyebrow="About us" title={<>The shipping platform for <span className="grad">growing online brands</span></>} intro="Vyoma Route brings merchants and shipping operations together in one simpler, more connected experience: one tracking ID, one clear timeline, whatever the carrier." />
-    <section className="mx-auto max-w-6xl px-4 sm:px-6"><div data-reveal className="relative overflow-hidden rounded-[2rem] bg-[#2A1B8D] text-white">
-      <div className="contours relative grid gap-8 px-6 pt-10 pb-40 sm:px-12 sm:pt-14 sm:pb-48 md:grid-cols-2">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FFC107]">Horizon &amp; orientation</p><h2 className="mt-3 text-3xl font-bold sm:text-4xl">A sunrise and a road that leads to it.</h2></div>
-        <p className="text-white/80 md:pt-9">Our mark is a rising sun over two converging roads: every shipment heading somewhere, and every merchant moving forward. We build the tools that make that journey clear, for the seller and for their customer.</p></div>
-      <Horizon tone="dark" className="pointer-events-none absolute inset-x-0 bottom-0 h-40 w-full sm:h-48" /></div></section>
-    <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">What we stand for</p><h2 className="mt-2 text-3xl font-bold sm:text-4xl">Our values</h2>
-      <div data-stagger className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{VALUES.map(([t, d]) => <div key={t} className="relative rounded-2xl border border-line bg-card/80 p-6 pl-8"><span className="absolute left-0 top-6 h-10 w-1 rounded-r-full bg-accent" />
-        <h3 className="font-display text-sm font-bold uppercase tracking-[0.15em] text-brand">{t}</h3><p className="mt-2 text-sm text-muted">{d}</p></div>)}</div></section>
-    <section className="mx-auto mt-20 grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1fr_1.4fr]">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">How we work</p><h2 className="mt-2 text-3xl font-bold sm:text-4xl">Built on trust</h2><p className="mt-3 text-muted">Live carrier integrations go live as soon as their credentials are connected, and we only call an integration live when it actually is.</p></div>
-      <ol data-stagger className="space-y-4">{PRINCIPLES.map(([t, d], i) => <li key={t} className="flex gap-4 rounded-2xl border border-line bg-card/80 p-5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-display font-bold text-brand">0{i + 1}</span><div><h3 className="font-semibold">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div></li>)}</ol>
-    </section>
-    <section className="mx-auto mt-20 max-w-3xl px-4 text-center sm:px-6"><h2 className="text-3xl font-bold">Ready to ship smarter?</h2><p className="mt-3 text-muted">Track a parcel now, or set up your seller workspace in minutes.</p>
-      <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><Link href="/#track" className="inline-flex h-12 items-center justify-center rounded-xl bg-[#FF7A00] px-6 text-sm font-semibold text-white transition hover:brightness-105">Track a shipment</Link><Link href="/seller/login" className="btn-outline h-12 rounded-xl px-6">For sellers</Link></div></section>
-  </main>);
+  return (<>
+    <PageHeader title="Shipping should be the easy part." intro="Vyoma Route brings merchants and couriers together in one simpler, more connected place: your own rates and one tracking timeline, whatever the courier." />
+    <section className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-8 lg:grid-cols-2 lg:gap-20"><h2 data-reveal className="text-balance text-4xl font-bold sm:text-5xl">A sunrise, and a road that leads to it.</h2>
+      <p className="text-lg text-muted">Our mark is a rising sun over two roads that meet: every parcel heading somewhere, and every merchant moving forward. We build the tools that make that journey clear, for the seller and for their customer.</p></section>
+    <section className="mt-20 px-2 sm:px-4"><div className="relative h-72 overflow-hidden rounded-[2rem] bg-route sm:h-[28rem]"><Horizon tone="dark" className="absolute inset-x-0 bottom-0 h-full w-full" /></div></section>
+    <section className="mx-auto mt-24 max-w-7xl px-5 sm:px-8"><h2 className="text-4xl font-bold sm:text-5xl">What we stand for.</h2>
+      <dl className="mt-10 grid gap-x-16 border-t border-line sm:grid-cols-2">{VALUES.map(([t, d]) => <div key={t} className="border-b border-line py-8"><dt className="font-display text-2xl font-bold text-brand">{t}</dt><dd className="mt-2 text-lg text-muted">{d}</dd></div>)}</dl></section>
+    <section className="mx-auto mt-24 grid max-w-7xl gap-8 px-5 pb-24 sm:px-8 lg:grid-cols-[1fr_1.4fr] lg:gap-20"><div className="lg:sticky lg:top-28 lg:self-start"><h2 className="text-balance text-4xl font-bold sm:text-5xl">How we work.</h2><p className="mt-4 text-lg text-muted">We only call an integration live when it actually is.</p></div>
+      <ul className="divide-y divide-line border-y border-line">{PRINCIPLES.map(([t, d]) => <li key={t} className="py-8"><h3 className="text-2xl font-bold">{t}</h3><p className="mt-2 max-w-xl text-lg text-muted">{d}</p></li>)}</ul></section>
+    <section className="px-2 sm:px-4"><div className="flex flex-col items-start justify-between gap-8 rounded-[2rem] bg-sun px-6 py-12 text-ink sm:px-12 sm:py-16 lg:flex-row lg:items-center"><h2 className="max-w-2xl text-balance text-3xl font-bold sm:text-5xl">Try it with your next order.</h2><div className="flex flex-col gap-3 sm:flex-row"><Link href="/seller/login?new=1" className="inline-flex h-14 shrink-0 items-center justify-center rounded-2xl bg-ink px-7 font-semibold text-white transition-colors hover:bg-route">Start free</Link><Link href="/#track" className="inline-flex h-14 items-center justify-center rounded-2xl border-2 border-ink/80 px-7 font-semibold transition-colors hover:bg-ink hover:text-white">Track a parcel</Link></div></div></section>
+  </>);
 }

@@ -14,7 +14,7 @@ const fail = (message: string, status = 400) => NextResponse.json({ success: fal
 // Two-step sign-in (authenticator app). Works for the owner and for every teammate on their own account.
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return new NextResponse(null, { status: 403 }); // CSRF defence in depth (cookies are also SameSite=Lax)
-  const m = await getMerchant(); if (!m) return fail("Please sign in.", 401);
+  const m = await getMerchant(); if (!m) return fail("Please sign in.", 401); if (!m.verified) return fail("Please verify your email first.", 403); // or a stranger could lock the real owner of an email out
   if (!(await rateLimit(`mfa:${m.memberId ?? m.id}`, 10, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes.", 429);
   const p = body.safeParse(await req.json().catch(() => null)); if (!p.success) return fail("Invalid request."); const d = p.data;
   const row = m.memberId ? await prisma.teamMember.findUnique({ where: { id: m.memberId } }) : await prisma.merchant.findUnique({ where: { id: m.id } }); if (!row) return fail("Account not found.", 404);

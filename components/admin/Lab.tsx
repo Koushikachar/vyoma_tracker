@@ -1,7 +1,8 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { useState } from "react";
 const SC = ["ORDER","PICKED","INTRANSIT","DESTINATION","OUTFORDELIVERY","DELIVERED","ATTEMPTED","EXCEPTION","RTO","RETURNED","UNKNOWN","NOTFOUND","RATE-LIMIT","OUTAGE"].map(s => `VYT-${s}-1001`);
-const run = async (trackingId: string, carrier?: string) => (await fetch("/api/control/lab", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trackingId, carrier: carrier || undefined }) })).json();
+const run = async (trackingId: string, carrier?: string) => await postJson("/api/control/lab", { trackingId, carrier: carrier || undefined });
 export default function Lab() {
   const [id, setId] = useState("VYT-INTRANSIT-1001"); const [c, setC] = useState(""); const [out, setOut] = useState<any>(null); const [all, setAll] = useState<any[]>([]); const [busy, setBusy] = useState(false);
   const inp = "rounded-xl border border-line bg-transparent px-3 py-2";

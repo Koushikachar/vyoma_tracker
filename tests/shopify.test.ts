@@ -1,0 +1,17 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { shopHost, shopifyOrder, shopifyOrders } from "@/lib/seller/shopify";
+const real = globalThis.fetch; afterEach(() => { globalThis.fetch = real; });
+const money = (amount: string, currencyCode = "INR") => ({ shopMoney: { amount, currencyCode } });
+const order = (o: object = {}) => ({ name: "#1001", displayFinancialStatus: "PAID", paymentGatewayNames: ["razorpay"], totalWeight: "500", subtotalLineItemsQuantity: 2, currentTotalPriceSet: money("999.00"), totalOutstandingSet: money("0.00"), shippingAddress: { name: "Asha Rao", address1: "12 MG Road", address2: "Flat 4", city: "Pune", province: "Maharashtra", zip: "411 001", phone: "+919876543210", countryCodeV2: "IN" }, lineItems: { nodes: [{ name: "Saree" }] }, ...o });
+describe("Shopify import", () => {
+  it("reads address, weight and payment", () => { expect(shopifyOrder(order())).toEqual({ orderNo: "SH-1001", customerName: "Asha Rao", phone: "+919876543210", pincode: "411001", paymentType: "PREPAID", amount: 999, parcel: { address: "12 MG Road, Flat 4", city: "Pune", state: "Maharashtra", product: "Saree", qty: 2, weightKg: 0.5 } }); });
+  it("collects only what is still open on cash on delivery, and leaves out what must not be shipped", () => {
+    expect(shopifyOrder(order({ displayFinancialStatus: "PARTIALLY_PAID", paymentGatewayNames: ["razorpay", "Cash on Delivery (COD)"], totalOutstandingSet: money("899.00") }))).toMatchObject({ paymentType: "COD", amount: 899 });
+    for (const bad of [{ displayFinancialStatus: "PENDING" }, { cancelledAt: "2026-12-01" }, { shippingAddress: null }, { shippingAddress: { ...order().shippingAddress, countryCodeV2: "US" } }, { currentTotalPriceSet: money("10", "USD") }]) expect(shopifyOrder(order(bad))).toBeNull(); });
+  it("only ever talks to a myshopify.com address", () => { expect(shopHost("https://My-Store.myshopify.com/admin")).toBe("my-store.myshopify.com"); expect(shopHost("my-store")).toBe("my-store.myshopify.com"); for (const x of ["evil.com", "myshopify.com.evil.com", "a@b.myshopify.com", "127.0.0.1", "x.myshopify.com:8080"]) expect(() => shopHost(x)).toThrow(); });
+  it("swaps the client secret for a token, reads all pages, and explains a refusal", async () => {
+    const calls: string[] = []; let page = 0; globalThis.fetch = (async (u: string, i: RequestInit) => { calls.push(`${u} ${(i.headers as any)["X-Shopify-Access-Token"] ?? ""}`); if (u.endsWith("access_token")) return Response.json({ access_token: "day-token", expires_in: 86399 }); page++; return Response.json({ data: { orders: { pageInfo: { hasNextPage: page === 1, endCursor: "c" }, nodes: [order({ name: `#${page}` }), order({ displayFinancialStatus: "PENDING" })] } } }); }) as typeof fetch;
+    const r = await shopifyOrders("s.myshopify.com", "id-12345", "secret"); expect(r.good.map(o => o.orderNo)).toEqual(["SH-1", "SH-2"]); expect(r.left).toBe(2); expect(calls).toHaveLength(3); expect(calls[1]).toContain("day-token");
+    globalThis.fetch = (async () => Response.json({ error: "app_not_installed" }, { status: 400 })) as typeof fetch; await expect(shopifyOrders("s.myshopify.com", "id-12345", "secret")).rejects.toThrow("Install the app");
+    globalThis.fetch = (async () => Response.json({ data: { orders: { nodes: [order({ shippingAddress: null })] } }, errors: [{ message: "This app is not approved to use the address field." }] })) as typeof fetch; await expect(shopifyOrders("s.myshopify.com", "shpat_old", null)).rejects.toThrow("Protected customer data"); });
+});

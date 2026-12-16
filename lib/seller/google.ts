@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 // "Sign in with Google" for sellers through Supabase Auth (PKCE flow over its REST API, no extra dependency).
 // Supabase only proves who the person is; the seller session itself stays our own (lib/seller/auth.ts).
-// Setup: Supabase > Authentication > Providers > Google (paste Google client ID/secret), and add
+// Setup: Supabase > Authentication > Providers > Google (paste Google client ID/secret), see docs/GOOGLE_AND_CLOUDFLARE_SETUP.md, and add
 // <site>/api/seller/google/callback under Authentication > URL Configuration > Redirect URLs.
 export const VERIFIER_COOKIE = "vr_sb_pkce";
 const sb = () => (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
@@ -23,8 +23,9 @@ export async function googleProfile(code: string, verifier: string): Promise<Goo
   const r = await fetch(`${sb()}/auth/v1/token?grant_type=pkce`, { method: "POST", signal: AbortSignal.timeout(10_000),
     headers: { apikey: anon(), "content-type": "application/json" }, body: JSON.stringify({ auth_code: code, code_verifier: verifier }) })
     .then(x => (x.ok ? x.json() : null)).catch(() => null);
-  const u = r?.user;
-  if (!u?.email || !u.email_confirmed_at) return null; // only provider-confirmed addresses may claim an account
+  // Read the address from Google's own answer, not from the Supabase user: that one may have been created in another way, with an email nobody proved.
+  const u = r?.user, g = (Array.isArray(u?.identities) ? u.identities : []).find((i: any) => i?.provider === "google")?.identity_data, email = typeof g?.email === "string" ? g.email.trim().toLowerCase() : "";
+  if (!email || g.email_verified !== true || String(u.email ?? "").trim().toLowerCase() !== email) return null;
   const meta = u.user_metadata ?? {};
-  return { email: String(u.email).trim().toLowerCase(), name: String(meta.full_name || meta.name || u.email.split("@")[0]).slice(0, 80) };
+  return { email, name: String(meta.full_name || meta.name || email.split("@")[0]).slice(0, 80) };
 }

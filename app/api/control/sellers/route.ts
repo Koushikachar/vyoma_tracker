@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
   else if (a.action === "suspend") { await prisma.merchant.update({ where: { id: m.id }, data: { suspendedAt: a.on ? new Date() : null } }); if (a.on) await prisma.merchantSession.deleteMany({ where: { merchantId: m.id } }); await audit(me.email, a.on ? "seller.suspended" : "seller.unsuspended", req, "merchant", m.id); }
   else if (a.action === "verify") { await prisma.merchant.update({ where: { id: m.id }, data: { emailVerifiedAt: new Date() } }); await audit(me.email, "seller.verified", req, "merchant", m.id); }
   else if (a.action === "reset-mfa") { await prisma.merchant.update({ where: { id: m.id }, data: { mfaSecret: null, mfaEnabledAt: null, mfaRecovery: [] } }); await prisma.merchantSession.deleteMany({ where: { merchantId: m.id, memberId: null } }); await audit(me.email, "seller.mfa_reset", req, "merchant", m.id); }
+  else if (await prisma.walletTxn.count({ where: { merchantId: m.id, test: false } })) return no(409, "This seller has wallet history, which you must keep for your accounts. Suspend them instead.");
   else { await prisma.merchant.delete({ where: { id: m.id } }); await audit(me.email, "seller.deleted", req, "merchant", m.id); } // cascades: orders, cases, logo, connections, sessions
   return NextResponse.json({ success: true });
 }

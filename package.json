@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@prisma/client": "^5",
+    "@remotion/player": "4.0.550",
     "@sentry/nextjs": "^11.9.0",
     "framer-motion": "^12.0.0",
     "gsap": "^3",
@@ -26,9 +27,12 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^2.15.0",
+    "remotion": "4.0.550",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@playwright/test": "^1.48.0",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22",

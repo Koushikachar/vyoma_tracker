@@ -4,7 +4,7 @@ import { createHmac } from "crypto";
 import { periodDays, periodPrice, YEARLY_MONTHS_CHARGED } from "@/lib/seller/plans";
 import { validReturn } from "@/lib/seller/billing";
 import { DEMO, demoOrderRows } from "@/lib/seller/demo";
-import { assessRisk } from "@/lib/seller/risk";
+import { withRisk } from "@/lib/seller/intake";
 describe("yearly billing", () => {
   it("charges 10 months for a year and lasts 365 days", () => { expect(periodPrice(999, "YEARLY")).toBe(999 * YEARLY_MONTHS_CHARGED); expect(periodPrice(999, "MONTHLY")).toBe(999); expect(periodDays("YEARLY")).toBe(365); expect(periodDays("MONTHLY")).toBe(30); });
 });
@@ -17,7 +17,7 @@ describe("Razorpay return signature", () => {
 });
 describe("demo data", () => {
   it("builds 12 DEMO- orders with valid test-carrier tracking numbers and mixed statuses", () => {
-    const rows = demoOrderRows("m1", assessRisk); expect(rows).toHaveLength(DEMO.length); expect(rows.every(r => r.orderNo.startsWith("DEMO-"))).toBe(true);
+    const rows = demoOrderRows("m1").map(withRisk); expect(rows).toHaveLength(DEMO.length); expect(rows.every(r => r.orderNo.startsWith("DEMO-"))).toBe(true);
     expect(rows.filter(r => r.awb).every(r => /^VYT-[A-Z]+-\d+$/.test(r.awb!))).toBe(true); expect(new Set(rows.map(r => r.status)).size).toBeGreaterThanOrEqual(4); expect(rows.some(r => r.riskLevel === "HIGH")).toBe(true);
   });
 });

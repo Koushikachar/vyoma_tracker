@@ -1,6 +1,7 @@
 import { clientIp, sameOrigin } from "@/lib/http/request";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isHuman, NOT_HUMAN } from "@/lib/http/human";
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { verifyTotp } from "@/lib/auth/totp";
@@ -10,7 +11,7 @@ import { makePending, readPending, createSession } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/tracking/rate-limit";
 import { audit } from "@/lib/logging/audit";
 const body = z.discriminatedUnion("step", [
-  z.object({ step: z.literal("password"), email: z.string().email(), password: z.string().min(1).max(200) }),
+  z.object({ step: z.literal("password"), email: z.string().email(), password: z.string().min(1).max(200), check: z.string().max(2048).optional() }),
   z.object({ step: z.literal("totp"), pending: z.string(), code: z.string().trim().min(6).max(20).transform(s => s.replace(/\s+/g, "")) })]);
 const DUMMY = hashPassword("vyoma-timing-equaliser");
 const bad = (m = "Invalid email or password.", s = 401) => NextResponse.json({ success: false, error: { message: m } }, { status: s });
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
   const p = body.safeParse(await req.json().catch(() => null)); if (!p.success) return bad();
 
   if (p.data.step === "password") {
+    if (!(await isHuman(p.data.check, ip))) return bad(NOT_HUMAN, 400);
     const u = await prisma.adminUser.findUnique({ where: { email: p.data.email.toLowerCase() } });
     if (u?.lockedUntil && u.lockedUntil > new Date()) return bad();
     // Same generic error whether the email exists or not

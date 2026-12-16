@@ -39,7 +39,7 @@ export const delhivery: CarrierAdapter = {
       return { eventTime: istDate(d.ScanDateTime)!, status: d.ScanType === "RT" ? map("rto " + text) : map(text), rawStatus: String(d.Scan ?? d.StatusCode ?? ""), description: d.Instructions, location: d.ScannedLocation, source: "delhivery" }; })
       .filter((e: NormalizedEvent) => e.eventTime).sort((a: NormalizedEvent, b: NormalizedEvent) => +new Date(a.eventTime) - +new Date(b.eventTime));
     const st = sh.Status ?? {}; const raws = `${st.Status ?? ""} ${st.Instructions ?? ""}`;
-    return { trackingId, carrier: { code: "delhivery", name: "Delhivery" }, currentStatus: map(raws), currentStatusRaw: String(st.Status ?? ""),
+    return { trackingId, carrier: { code: "delhivery", name: "Delhivery" }, currentStatus: map(st.StatusType === "RT" ? `rto ${raws}` : raws), currentStatusRaw: String(st.Status ?? ""),
       lastUpdatedAt: istDate(st.StatusDateTime) ?? events.at(-1)?.eventTime ?? new Date().toISOString(),
       estimatedDeliveryAt: istDate(sh.ExpectedDeliveryDate),
       origin: sh.Origin, destination: sh.Destination, events };

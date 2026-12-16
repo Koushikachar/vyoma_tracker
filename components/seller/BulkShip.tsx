@@ -1,0 +1,58 @@
+"use client";
+import { CARD, INPUT, Notice } from "@/components/ui";
+import { postJson } from "@/lib/post-json";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { rankQuotes } from "@/lib/seller/recommend";
+import type { Quote as LiveQuote } from "@/lib/seller/couriers";
+import type { Parcel } from "@/lib/seller/parcel";
+import { missing, readyToShip, courierProblem, BULK_MAX as MAX } from "@/lib/seller/ship-rules";
+import { openLabel, perfOf, type Order, type ShipPickup } from "@/components/seller/ship-shared";
+// Books many saved orders one after another with the same two calls as a single parcel, so prices, refunds and double-click safety are identical.
+// shortcut: the page must stay open and couriers allow about 12 price checks a minute, use a server job for bigger batches
+const inp = INPUT;
+const card = CARD, ghost = "inline-flex h-10 items-center justify-center rounded-xl border border-line px-3.5 text-sm font-medium transition hover:border-brand disabled:opacity-50";
+type Row = { quotes?: LiveQuote[]; pick?: string; err?: string; awb?: string; id?: string; label?: string | null; note?: string }; const key = (q: LiveQuote) => `${q.carrier}|${q.service}`; const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+export default function BulkShip({ orders, pickups, wallet, edit, go }: { orders: Order[]; pickups: ShipPickup[]; wallet: { balance: number; test: boolean }; edit: (orderNo: string) => void; go: (v: "wallet") => void }) {
+  const r = useRouter(); const [list] = useState(() => orders.filter(readyToShip).slice(0, 200)); // fixed while the page is open, so booked rows stay visible with their label
+  const [d, setD] = useState({ weightKg: "", l: "", b: "", h: "", product: "", gst: "" }), [pickupId, setPickup] = useState(pickups.find(p => p.isDefault)?.id ?? pickups[0]?.id ?? "");
+  const [on, setOn] = useState<Set<string>>(new Set()), [rows, setRows] = useState<Record<string, Row>>({}), [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null); const stop = useRef(false);
+  const full = (o: Order): Parcel => ({ ...Object.fromEntries(Object.entries(d).filter(([, v]) => v.trim()).map(([k, v]) => [k, k === "product" ? v.trim() : Number(v)])), qty: 1, ...o.parcel });
+  const need = (o: Order) => missing(o, full(o)); const patch = (id: string, x: Row) => setRows(s => ({ ...s, [id]: { ...s[id], ...x } }));
+  const chosen = list.filter(o => on.has(o.id) && !rows[o.id]?.awb && !rows[o.id]?.note), ok = chosen.filter(o => !need(o).length), free = list.filter(o => !need(o).length && !rows[o.id]?.awb && !rows[o.id]?.note).slice(0, MAX);
+  const picked = (o: Order) => rows[o.id]?.quotes?.find(q => key(q) === rows[o.id]?.pick), priced = ok.filter(picked), total = Math.round(priced.reduce((s, o) => s + picked(o)!.cost, 0) * 100) / 100;
+  const reset = () => setRows(s => Object.fromEntries(Object.entries(s).filter(([, x]) => x.awb || x.note))); // a price belongs to one exact parcel
+  const base = (o: Order) => { const p = full(o); return { pickupId, pincode: o.pincode, cod: o.paymentType === "COD", amount: o.amount, weightKg: p.weightKg, l: p.l, b: p.b, h: p.h }; };
+  // "Too many requests" is answered before anything is booked, so waiting and asking again is safe.
+  const call = async (b: object): Promise<any> => { for (let i = 0; ; i++) { const j = await postJson("/api/seller/ship", b); if (j.status !== 429 || i >= 6 || stop.current) return j; await new Promise(x => setTimeout(x, 12_000)); } };
+  const price = async () => { stop.current = false; setMsg(null); reset(); for (const [i, o] of ok.entries()) { if (stop.current) break; setBusy(`Checking prices: ${i + 1} of ${ok.length}`);
+      const j = await call({ action: "quote", ...base(o) }); if (!j.success) { patch(o.id, { err: j.error?.message ?? "No price." }); continue; }
+        const gst = full(o).gst, can = (j.quotes as LiveQuote[]).map(q => { const no = courierProblem(q.code, { amount: o.amount, weightKg: 0, cod: o.paymentType === "COD", gst }); return q.eligible && no ? { ...q, eligible: false, reasons: [no] } : q; });
+        const { ranked, rejected } = rankQuotes(can.map(q => ({ ...q, perf: perfOf(orders, q.carrier) })), "best"); const quotes = ranked as unknown as LiveQuote[];
+        patch(o.id, quotes.length ? { quotes, pick: key(quotes[0]), err: undefined } : { err: `No courier can take this: ${rejected.map(q => `${q.courier} ${q.reasons.join(", ")}`).join("; ")}` });
+    } setBusy(""); };
+  const book = async () => { if (!confirm(`Book ${priced.length} parcel${priced.length > 1 ? "s" : ""}?\n\n${rs(total)} will be taken from your wallet. Pickups are arranged for you.`)) return; stop.current = false; setMsg(null); let n = 0, bad = 0;
+    for (const [i, o] of priced.entries()) { if (stop.current) break; setBusy(`Booking: ${i + 1} of ${priced.length}. Keep this page open`); const q = picked(o)!, p = full(o);
+      const j = await call({ action: "book", ...base(o), price: q.cost, carrier: q.code, service: q.service, orderNo: o.orderNo, name: o.customerName, phone: o.phone, address: p.address, city: p.city, state: p.state, product: p.product, qty: p.qty, ...(p.gst === undefined ? {} : { gst: p.gst }) });
+        if (j.success) { n++; patch(o.id, { awb: j.awb, id: j.id, label: j.label, quotes: undefined }); continue; } bad++; if (j.offline) { patch(o.id, { note: "The connection dropped. Reload this page to see whether it was booked.", quotes: undefined }); setMsg({ ok: false, t: "The connection dropped, so booking stopped." }); stop.current = true; continue; }
+        if (j.unclear) patch(o.id, { note: "The courier did not answer clearly. We are checking it, and your money comes back if it was not booked.", quotes: undefined }); else patch(o.id, { err: j.error?.message ?? "Not booked.", quotes: undefined });
+        if (j.low || j.status === 401 || j.status === 403) { setMsg({ ok: false, t: j.error?.message ?? "Stopped." }); stop.current = true; }
+    }
+    setBusy(""); setMsg(m => m ?? { ok: !bad, t: `${n} booked${bad ? `, ${bad} not booked. See the reasons below` : ". Print the labels now"}.` }); r.refresh(); };
+  const label = async (x: Row) => { if (x.label) return void window.open(x.label, "_blank", "noopener"); const e = await openLabel(() => call({ action: "label", id: x.id })); if (e) setMsg({ ok: false, t: e }); };
+  const f = (k: keyof typeof d, l: string, cls = "") => <label className={`text-xs text-muted ${cls}`}>{l}<input className={`${inp} mt-1`} disabled={!!busy} inputMode={k === "product" ? undefined : "decimal"} maxLength={k === "product" ? 120 : 7} value={d[k]} onChange={e => { setD({ ...d, [k]: e.target.value }); reset(); }} /></label>;
+  if (!list.length) return <div className="rounded-2xl border border-dashed border-line p-10 text-center text-sm text-muted">No orders are waiting to ship. Add or import orders first.</div>;
+  return (<div className="space-y-5">
+    <p className="text-sm text-muted">Choose up to {MAX} orders. We find the best courier for each one, and you confirm the total before anything is booked.</p>
+    <div className={card}><h2 className="font-semibold">1. Pickup, and details for orders that have none</h2><p className="mt-1 text-sm text-muted">An order keeps its own weight, size and product. These fill the gaps only. The weight must be right, or the courier charges you later.</p>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4"><label className="col-span-2 text-xs text-muted">Pickup from<select className={`field ${inp} mt-1`} disabled={!!busy} value={pickupId} onChange={e => { setPickup(e.target.value); reset(); }}>{pickups.map(p => <option key={p.id} value={p.id}>{p.name} · {p.pincode}</option>)}</select></label>{f("product", "Product name", "col-span-2")}{f("weightKg", "Packed weight (kg)")}<div className="col-span-2 grid grid-cols-3 gap-2 lg:col-span-2">{f("l", "Length (cm)")}{f("b", "Width (cm)")}{f("h", "Height (cm)")}</div>{f("gst", "GST in the price (%)")}</div></div>
+    <Notice msg={msg} />
+    <div className={card}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">2. Orders</h2><button disabled={!!busy || !free.length} onClick={() => setOn(on.size ? new Set() : new Set(free.map(o => o.id)))} className={ghost}>{on.size ? "Clear" : `Select ${free.length} ready`}</button></div>
+      <ul className="mt-3 divide-y divide-line text-sm">{list.map(o => { const x = rows[o.id] ?? {}, m = need(o), q = picked(o), closed = !!x.awb || !!x.note; return <li key={o.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex min-w-0 items-start gap-3"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" disabled={!!busy || closed || m.length > 0 || (!on.has(o.id) && on.size >= MAX)} checked={on.has(o.id) && !closed && !m.length} onChange={e => { const s = new Set(on); if (e.target.checked) s.add(o.id); else s.delete(o.id); setOn(s); }} />
+          <span className="min-w-0"><span className="block font-medium">{o.orderNo}{o.customerName ? ` · ${o.customerName}` : ""}</span><span className="block text-xs text-muted">{o.pincode ?? "No pincode"} · {o.paymentType === "COD" ? "COD" : "Prepaid"} {rs(o.amount)}{o.riskLevel === "HIGH" ? " · High return risk" : ""}</span>{m.length > 0 && !closed && <span className="block text-xs text-amber-700 dark:text-amber-400">Needs {m.join(", ")}</span>}{x.err && <span className="block text-xs text-red-600 dark:text-red-400">{x.err}</span>}{x.note && <span className="block text-xs text-amber-700 dark:text-amber-400">{x.note}</span>}</span></label>
+        <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">{x.awb ? <><span className="text-emerald-600 dark:text-emerald-400">Booked <span className="font-mono text-xs">{x.awb}</span></span><button disabled={!!busy} onClick={() => label(x)} className={ghost}>Label</button></> : x.quotes && q ? <select aria-label={`Courier for ${o.orderNo}`} disabled={!!busy} className={`field ${inp} !w-60`} value={x.pick} onChange={e => patch(o.id, { pick: e.target.value })}>{x.quotes.map(y => <option key={key(y)} value={key(y)}>{y.courier}: {rs(y.cost)}</option>)}</select> : m.length > 0 && !closed && <button disabled={!!busy} onClick={() => edit(o.orderNo)} className={ghost}>Add details</button>}</div></li>; })}</ul></div>
+    <div className={`${card} sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 !bg-card lg:bottom-4`}><div className="text-sm" aria-live="polite">{busy ? <b>{busy}…</b> : priced.length ? <><b className="text-lg tabular-nums">{rs(total)}</b> for {priced.length} parcel{priced.length > 1 ? "s" : ""}<span className="block text-xs text-muted">Wallet {rs(wallet.balance)}{wallet.test ? ". Test mode: booking starts after live payments are switched on" : ""}</span></> : `${ok.length} selected`}</div>
+      <div className="flex flex-wrap gap-2">{busy ? <button onClick={() => { stop.current = true; }} className={ghost}>Stop after this one</button> : <><button disabled={!ok.length} onClick={price} className={priced.length ? ghost : "btn-primary h-11 rounded-xl"}>{priced.length ? "Check prices again" : "Get prices"}</button>{priced.length > 0 && (!wallet.test && total > wallet.balance ? <button onClick={() => go("wallet")} className="btn-primary h-11 rounded-xl">Add money</button> : <button disabled={wallet.test} onClick={book} className="btn-primary h-11 rounded-xl">Book {priced.length} parcel{priced.length > 1 ? "s" : ""}</button>)}</>}</div></div>
+  </div>);
+}

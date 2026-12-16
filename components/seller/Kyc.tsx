@@ -1,0 +1,32 @@
+"use client";
+import { Notice } from "@/components/ui";
+import { postJson } from "@/lib/post-json";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { fmtDate } from "@/lib/format";
+import { KINDS, STATES } from "@/lib/seller/kyc-rules";
+export type KycInfo = { status: string; reason: string | null; at: string; name: string; pan: string; gstin: string | null } | null;
+const inp = "mt-1 h-11 w-full min-w-0 rounded-xl border border-line bg-card px-3 text-sm text-fg outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30"; const card = "rounded-2xl border border-line bg-card p-5";
+// Phone photos are 3 to 8 MB: shrink to a readable size and re-encode as JPEG, which also removes the photo's location data.
+async function shrink(f: File) { const b = await createImageBitmap(f), s = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s); const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.8); }
+export default function Kyc({ info, owner }: { info: KycInfo; owner: boolean }) {
+  const r = useRouter(); const [open, setOpen] = useState(!info || info.status === "REJECTED"), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [f, setF] = useState({ kind: "PROPRIETOR", legalName: "", pan: "", gstin: "", address: "", city: "", state: "", pincode: "" }), [pic, setPic] = useState({ panPhoto: "", proofPhoto: "" });
+  const text = (k: "legalName" | "pan" | "gstin" | "address" | "city" | "pincode", l: string, max: number, o: { cls?: string; optional?: boolean; hint?: string } = {}) => <label className={`text-sm ${o.cls ?? ""}`}>{l}<input className={`${inp} ${k === "pan" || k === "gstin" ? "uppercase" : ""}`} required={!o.optional} maxLength={max} inputMode={k === "pincode" ? "numeric" : undefined} autoComplete="off" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} />{o.hint && <span className="mt-1 block text-xs text-muted">{o.hint}</span>}</label>;
+  const photo = (k: keyof typeof pic, l: string, hint: string) => <div className="text-sm"><label>{l}<input type="file" accept="image/*" required={!pic[k]} className="mt-1 block w-full text-sm file:mr-3 file:h-11 file:rounded-xl file:border file:border-line file:bg-card file:px-3 file:text-fg" onChange={async e => { const x = e.target.files?.[0]; setPic(p => ({ ...p, [k]: "" })); if (!x) return; const el = e.target; try { const u = await shrink(x); setPic(p => ({ ...p, [k]: u })); setMsg(null); } catch { el.value = ""; setMsg({ ok: false, t: "That file is not a photo we can read. Use a JPG or PNG." }); } }} /></label><span className="mt-1 block text-xs text-muted">{hint}</span>{pic[k] && <img src={pic[k]} alt={`${l}, preview`} className="mt-2 h-28 rounded-xl border border-line object-contain" />}</div>;
+  const send = async (e: React.FormEvent) => { e.preventDefault(); if (info?.status === "APPROVED" && !confirm("New details must be approved again. You cannot book parcels until then. Continue?")) return; setBusy(true); setMsg(null);
+    try { const j = await postJson("/api/seller/kyc", { ...f, panPhoto: pic.panPhoto.split(",")[1], proofPhoto: pic.proofPhoto.split(",")[1] }); if (j.success) { setOpen(false); setPic({ panPhoto: "", proofPhoto: "" }); setMsg({ ok: true, t: "Sent. We will email you when it is checked." }); r.refresh(); } else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); } finally { setBusy(false); } };
+  const S = info && { APPROVED: ["Approved. You can book parcels.", "border-emerald-500/40 bg-emerald-500/5"], PENDING: ["We are checking your details. You can add orders and compare prices meanwhile.", "border-amber-500/50 bg-amber-500/10"], REJECTED: [`Please fix this and send again: ${info.reason}`, "border-red-500/40 bg-red-500/5"] }[info.status];
+  return (<section className="space-y-5" aria-label="Business details">
+    <p className="text-sm text-muted">We check every seller once before the first booking. Your PAN and photos are encrypted, and only our admin team can open them.</p>
+    <Notice msg={msg} />
+    {info && S && <div className={`rounded-2xl border p-5 ${S[1]}`}><p className="font-semibold">{S[0]}</p><p className="mt-1 text-sm text-muted">{info.name} · PAN ending {info.pan}{info.gstin ? ` · GST ${info.gstin}` : " · no GST number"} · sent {fmtDate(info.at)}</p>{owner && !open && <button onClick={() => setOpen(true)} className="btn-outline mt-4 h-11 rounded-xl px-4">Change details</button>}</div>}
+    {!owner && !info && <p className="text-sm">Only the workspace owner can send these details.</p>}
+    {owner && open && <form onSubmit={send} className={`${card} grid gap-4 sm:grid-cols-2`}>
+      <label className="text-sm">Business type<select className={`field ${inp}`} value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      {text("legalName", "Name on the PAN card", 100)}{text("pan", "PAN", 10)}{text("gstin", "GST number (optional)", 15, { optional: true, hint: "Needed if you want to claim the GST on shipping." })}
+      {text("address", "Business address", 200, { cls: "sm:col-span-2" })}{text("city", "City", 60)}<label className="text-sm">State<select className={`field ${inp}`} required value={f.state} onChange={e => setF({ ...f, state: e.target.value })}><option value="">Choose</option>{STATES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>{text("pincode", "Pincode", 6)}<div className="max-sm:hidden" />
+      {photo("panPhoto", "Photo of the PAN card", "All four corners and the number must be readable.")}{photo("proofPhoto", "Photo of the GST certificate or an address proof", "Address proof: electricity bill, rent agreement or bank statement. Please do not send an Aadhaar card.")}
+      <div className="flex flex-wrap gap-3 sm:col-span-2"><button disabled={busy || !pic.panPhoto || !pic.proofPhoto} className="btn-primary h-11 rounded-xl">{busy ? "Sending…" : "Send for approval"}</button>{info && info.status !== "REJECTED" && <button type="button" onClick={() => setOpen(false)} className="btn-outline h-11 rounded-xl px-4">Close</button>}</div></form>}
+  </section>);
+}

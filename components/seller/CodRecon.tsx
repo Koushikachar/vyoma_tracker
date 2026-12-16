@@ -1,4 +1,5 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Saved from "@/components/seller/Saved";
@@ -24,7 +25,7 @@ export default function CodRecon({ orders, saved }: { orders: O[]; saved: SavedC
   const shown = rows.filter(r => kind === "ALL" || r.kind === kind); const n = (k: string) => rows.filter(r => r.kind === k).length;
   const expTotal = rows.reduce((s, r) => s + r.expected, 0), recTotal = rows.reduce((s, r) => s + (r.received ?? 0), 0);
   const short = rows.filter(r => r.kind === "SHORT").reduce((s, r) => s + -(r.diff ?? 0), 0), pend = rows.filter(r => r.kind === "PENDING").reduce((s, r) => s + r.expected, 0);
-  const post = async (b: object) => { const r = await fetch("/api/seller/records", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.json().catch(() => ({ success: false, error: { message: "Unexpected response." } })); };
+  const post = (b: object) => postJson("/api/seller/records", b);
   const issues = rows.filter(r => r.kind === "SHORT" || r.kind === "EXCESS" || r.kind === "UNKNOWN");
   const saveIssues = async () => { const j = await post({ action: "cod-save", lines: issues.map(r => ({ awb: r.awb, orderNo: r.orderNo === "—" ? undefined : r.orderNo, expected: r.expected, received: r.received ?? 0, ref: r.ref, kind: r.kind })) }); setMsg(j.success ? { ok: true, t: `${j.added} saved${j.skipped ? `, ${j.skipped} were already saved` : ""}.` } : { ok: false, t: j.error?.message ?? "Failed." }); if (j.success) router.refresh(); };
   const change = async (id: string, status: string, note: string) => { const j = await post({ action: "cod-status", id, status, note }); if (j.success) router.refresh(); else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); return !!j.success; };

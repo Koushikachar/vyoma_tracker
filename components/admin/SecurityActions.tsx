@@ -1,10 +1,11 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 export default function SecurityActions() {
   const r = useRouter(); const [cur, setCur] = useState(""); const [next, setNext] = useState(""); const [msg, setMsg] = useState(""); const [codes, setCodes] = useState<string[]>([]); const [uri, setUri] = useState("");
   async function run(action: string) { setMsg(""); setCodes([]); setUri("");
-    const res = await fetch("/api/control/security", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, current: cur, next }) }); const j = await res.json();
+    const j = await postJson("/api/control/security", { action, current: cur, next });
     if (!j.success) return setMsg(j.error?.message ?? "Failed."); setMsg("Done."); setCodes(j.codes ?? []); setUri(j.otpauth ?? ""); setCur(""); setNext(""); r.refresh(); }
   const i = "rounded-xl border border-line bg-transparent px-3 py-2 text-sm"; const b = "rounded-xl border border-line px-3 py-2 text-sm";
   return (<section className="space-y-3"><h2 className="font-semibold">Account protection</h2>

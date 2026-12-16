@@ -45,7 +45,7 @@ export const xpressbees: CarrierAdapter = {
     const d = raw.payload as any;
     const events: NormalizedEvent[] = (Array.isArray(d.history) ? d.history : []).flatMap((h: any) => { const eventTime = istDate(h.event_time); return eventTime ? [{ eventTime, status: statusOf(h.status_code, `${h.message ?? ""}`), rawStatus: String(h.status_code ?? h.message ?? ""), description: h.message, location: h.location, source: "xpressbees" }] : []; })
       .sort((a: NormalizedEvent, b: NormalizedEvent) => +new Date(a.eventTime) - +new Date(b.eventTime));
-    const last = events.at(-1); const now = statusOf(undefined, String(d.status ?? ""));
+    const last = events.at(-1); let now = statusOf(undefined, String(d.status ?? "")); if (now === "DELIVERED" && /^RT\b/i.test(last?.rawStatus ?? "")) now = "RETURNED"; // "delivered" back to the seller
     return { trackingId, carrier: { code: "xpressbees", name: "Xpressbees" }, currentStatus: now !== "UNKNOWN" ? now : last?.status ?? "UNKNOWN", currentStatusRaw: String(d.status ?? last?.rawStatus ?? ""),
       lastUpdatedAt: last?.eventTime ?? istDate(d.created) ?? new Date().toISOString(), estimatedDeliveryAt: istDate(d.pdd), origin: events[0]?.location, destination: undefined, events };
   },

@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "@/components/Logo";
-import { LayoutDashboard, Package, FlaskConical, Plug, Activity, KeyRound, Webhook, Users, Settings, Mail, ScrollText, ShieldCheck, LogOut, Moon, Sun, LayoutGrid, X, Store, Tag, ListChecks } from "lucide-react";
-const ICONS: Record<string, any> = { dashboard: LayoutDashboard, shipments: Package, sellers: Store, plans: Tag, jobs: ListChecks, "tracking-lab": FlaskConical, integrations: Plug, "carrier-health": Activity, "api-keys": KeyRound, webhooks: Webhook, users: Users, settings: Settings, "contact-messages": Mail, "audit-logs": ScrollText, security: ShieldCheck };
+import { LayoutDashboard, Package, FlaskConical, Plug, Activity, KeyRound, Webhook, Users, Settings, Mail, ScrollText, ShieldCheck, LogOut, Moon, Sun, LayoutGrid, X, Store, Tag, ListChecks, Wallet, BadgeCheck, ReceiptText } from "lucide-react";
+const ICONS: Record<string, any> = { dashboard: LayoutDashboard, shipments: Package, sellers: Store, plans: Tag, shipping: Wallet, kyc: BadgeCheck, invoices: ReceiptText, jobs: ListChecks, "tracking-lab": FlaskConical, integrations: Plug, "carrier-health": Activity, "api-keys": KeyRound, webhooks: Webhook, users: Users, settings: Settings, "contact-messages": Mail, "audit-logs": ScrollText, security: ShieldCheck };
 const PINNED = ["dashboard", "shipments", "tracking-lab", "carrier-health"]; // shown in the mobile bottom bar; everything else lives in "All pages"
 
 export default function Sidebar({ route, items, email, role }: { route: string; items: [string, string][]; email: string; role: string }) {

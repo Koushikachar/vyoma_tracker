@@ -9,6 +9,7 @@ const sans = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swa
 const display = Montserrat({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-montserrat", display: "swap" });
 import { cookies, headers } from "next/headers";
 import SmoothScroll from "@/components/SmoothScroll";
+import TestingBar from "@/components/TestingBar";
 import MotionFX from "@/components/MotionFX";
 const url = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
@@ -33,6 +34,7 @@ export default async function RootLayout({
 }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined; // per-request CSP nonce from middleware
   const theme = (await cookies()).get("theme")?.value; // saved choice: the server renders the right class, so a refresh never flips back to light
+  const signedIn = (await cookies()).has("vr_seller"); // only changes which buttons the menu shows; every page checks the session itself
   return (
     <html
       lang="en"
@@ -47,7 +49,8 @@ export default async function RootLayout({
         <MotionFX />
         <ThemeSync />
         <SmoothScroll />
-        <Navbar />
+        <TestingBar />
+        <Navbar signedIn={signedIn} />
         <main className="flex-1">{children}</main>
         <Footer />
       </body>

@@ -228,6 +228,13 @@ model Merchant {
   rateCards    RateCard[]
   notifications ShipmentNotification[]
   apiKeys      SellerApiKey[]
+  walletPaise     Int     @default(0) // real money, in paise. Changed only by lib/seller/wallet.ts, together with a WalletTxn row
+  walletTestPaise Int     @default(0) // Razorpay test mode: pretend money that can never book a real parcel
+  payoutEnc       String? // encrypted bank details for COD payouts
+  walletTxns   WalletTxn[]
+  codPayouts   CodPayout[]
+  kyc          SellerKyc?
+  invoices     Invoice[]
 }
 
 model MerchantSession {
@@ -269,6 +276,16 @@ model Order {
   notifyOptIn  Boolean  @default(false) // customer agreed to WhatsApp status messages
   lastRefreshedAt DateTime?
   lastEvent    String?  // last status message event, so the same one is never sent twice
+  viaWallet    Boolean  @default(false) // booked on the platform's courier account and paid from the wallet
+  bookJob      String?  // a courier booking that is still running (Delhivery B2B)
+  labelUrl     String?  // for couriers that give the label link only once, with the booking
+  bookTries    Int      @default(0) // couriers refuse a repeated order number, so each try gets its own suffix
+  parcel       Json?    // saved address, product and size: see lib/seller/parcel.ts
+  costPaise    Int?     // what the courier quoted the platform
+  chargePaise  Int?     // what the seller paid
+  codPayoutId  String?
+  codPayout    CodPayout? @relation(fields: [codPayoutId], references: [id], onDelete: SetNull)
+  @@index([viaWallet, status])
   notifications ShipmentNotification[]
 }
 
@@ -331,7 +348,7 @@ model Payment {
 model Connection {
   id         String    @id @default(cuid())
   merchantId String
-  kind       String    // DELHIVERY | WOOCOMMERCE
+  kind       String    // WOOCOMMERCE | SHOPIFY, or an old courier login
   shopUrl    String?
   encKey     String
   encSecret  String?
@@ -519,4 +536,79 @@ model SellerApiKey {
   revokedAt  DateTime?
   merchant   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   @@index([merchantId])
+}
+
+// Wallet ledger. Append-only: balances always equal the sum of these rows. `ref` is unique, so the same payment, booking or refund can never count twice.
+model WalletTxn {
+  id           String   @id @default(cuid())
+  merchantId   String
+  kind         String   // RECHARGE | SHIPMENT | REFUND | RTO | WEIGHT | ADJUST
+  amountPaise  Int      // + added, - taken
+  balancePaise Int      // balance after this row
+  test         Boolean  @default(false)
+  ref          String   @unique
+  orderId      String?
+  note         String?
+  createdAt    DateTime @default(now())
+  invoiceId    String?  // the GST invoice that covers this row
+  invoice      Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  @@index([invoiceId])
+  merchant     Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  @@index([merchantId, test, createdAt(sort: Desc)])
+  @@index([orderId])
+}
+
+// COD money the platform sent to a seller by bank transfer. Each delivered order belongs to at most one payout.
+model CodPayout {
+  id          String   @id @default(cuid())
+  merchantId  String
+  amountPaise Int
+  utr         String
+  createdAt   DateTime @default(now())
+  merchant    Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  orders      Order[]
+  @@index([merchantId, createdAt(sort: Desc)])
+}
+
+// Who the seller is, checked by an admin before the first booking. Details and photos are encrypted.
+model SellerKyc {
+  merchantId  String    @id
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  dataEnc     String
+  panHash     String    // keyed hash, only to find the same PAN on another account
+  panDocEnc   String
+  proofDocEnc String
+  reason      String?   // what the seller must fix
+  version     String    // new on every submission, so an admin can only decide on what they saw
+  submittedAt DateTime  @default(now())
+  decidedAt   DateTime?
+  decidedBy   String?
+  merchant    Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  @@index([status, submittedAt])
+  @@index([panHash])
+}
+
+// GST invoice for a seller's shipping charges. Never changed or deleted after it is made; data keeps both parties' details as they were.
+model Invoice {
+  id           String   @id @default(cuid())
+  merchantId   String
+  number       String   @unique
+  fy           String
+  seq          Int
+  taxablePaise Int
+  cgstPaise    Int
+  sgstPaise    Int
+  igstPaise    Int
+  totalPaise   Int
+  data         Json
+  createdAt    DateTime @default(now())
+  merchant     Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  kind         String   @default("INVOICE") // INVOICE | CREDIT (a credit note: amounts are what the seller gets back)
+  againstId    String?  // the invoice a credit note corrects
+  against      Invoice? @relation("credit", fields: [againstId], references: [id], onDelete: Restrict)
+  credits      Invoice[] @relation("credit")
+  txns         WalletTxn[]
+  @@unique([kind, fy, seq])
+  @@index([againstId])
+  @@index([merchantId, createdAt(sort: Desc)])
 }

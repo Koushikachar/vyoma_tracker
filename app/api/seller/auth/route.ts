@@ -1,4 +1,5 @@
 import { clientIp, sameOrigin } from "@/lib/http/request";
+import { isHuman, NOT_HUMAN } from "@/lib/http/human";
 import { checkPassword } from "@/lib/auth/pwned";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "crypto";
@@ -10,12 +11,12 @@ import { endSellerSession, getMerchant, startSellerSession } from "@/lib/seller/
 import { actionEmail, sendEmail } from "@/lib/email";
 import { decrypt } from "@/lib/encryption/aes";
 import { verifyTotp } from "@/lib/auth/totp";
-const pw = z.string().min(10).max(200), email = z.string().trim().toLowerCase().email(), token = z.string().min(20).max(80);
+const pw = z.string().min(10).max(200), email = z.string().trim().toLowerCase().email(), token = z.string().min(20).max(80), check = z.string().max(2048).optional(); // check = Cloudflare Turnstile
 const body = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("register"), name: z.string().trim().min(2).max(80), email, password: pw }),
-  z.object({ mode: z.literal("login"), email, password: z.string().max(200), code: z.string().max(40).optional() }),
+  z.object({ mode: z.literal("register"), name: z.string().trim().min(2).max(80), email, password: pw, check }),
+  z.object({ mode: z.literal("login"), check, email, password: z.string().max(200), code: z.string().max(40).optional() }),
   z.object({ mode: z.literal("logout") }), z.object({ mode: z.literal("resend") }),
-  z.object({ mode: z.literal("verify"), token }), z.object({ mode: z.literal("forgot"), email }), z.object({ mode: z.literal("reset"), token, password: pw }),
+  z.object({ mode: z.literal("verify"), token }), z.object({ mode: z.literal("forgot"), email, check }), z.object({ mode: z.literal("reset"), token, password: pw }),
   z.object({ mode: z.literal("join"), token, name: z.string().trim().min(2).max(80), password: pw }),
 ]);
 const DUMMY = hashPassword("vyoma-timing-equaliser"); // verified against when the email is unknown, so response time does not reveal which emails have accounts
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
   const d = p.data; if (d.mode === "logout") { await endSellerSession(); return ok(); }
   const ip = clientIp(req); const site = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
   if (!(await rateLimit(`seller-auth:${ip}`, 20, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes.", 429);
+  if ((d.mode === "register" || d.mode === "login" || d.mode === "forgot") && !(await isHuman(d.check, ip))) return fail(NOT_HUMAN, 400);
   const sendVerify = async (m: { id: string; name: string; email: string }) => { try { const t = await issue(m.id, "VERIFY", 24);
     await sendEmail({ to: m.email, subject: "Confirm your email for Vyoma Route", ...actionEmail({ name: m.name, heading: "Confirm your email", intro: "Please confirm your email address to start using your seller workspace.", button: "Confirm my email", url: `${site}/seller/verify?token=${t}`, note: "This link works once and expires in 24 hours. If you did not create an account, ignore this email." }) }); return true; } catch (e) { console.error("[seller] verification email failed:", (e as Error).message); return false; } };
 

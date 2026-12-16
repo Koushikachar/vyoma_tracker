@@ -1,12 +1,14 @@
 "use client";
+import { CARD, INPUT } from "@/components/ui";
+import { postJson } from "@/lib/post-json";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-const inp = "h-11 w-full min-w-0 rounded-xl border border-line bg-card px-3 text-sm text-fg outline-none placeholder:text-muted focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30";
+const inp = INPUT;
 export default function Mfa({ enabled }: { enabled: boolean }) {
   const r = useRouter(); const [step, setStep] = useState<"idle" | "setup" | "codes">("idle"); const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null); const [codes, setCodes] = useState<string[]>([]);
   const [code, setCode] = useState(""); const [pw, setPw] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const post = async (b: object) => { setBusy(true); setMsg(null); try { const res = await fetch("/api/seller/mfa", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await res.json(); if (!j.success) setMsg({ ok: false, t: j.error?.message ?? "Failed." }); return j; } catch { setMsg({ ok: false, t: "Network error. Please try again." }); return { success: false }; } finally { setBusy(false); } };
-  return (<section className="rounded-2xl border border-line bg-card/70 p-4 backdrop-blur sm:p-5" aria-label="Two-step sign-in"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Two-step sign-in</h2><span className={`rounded-full px-2.5 py-0.5 text-xs ${enabled ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-line text-muted"}`}>{enabled ? "On" : "Off"}</span></div>
+  const post = async (b: object) => { setBusy(true); setMsg(null); try { const j = await postJson("/api/seller/mfa", b); if (!j.success) setMsg({ ok: false, t: j.error?.message ?? "Failed." }); return j; } finally { setBusy(false); } };
+  return (<section className={CARD} aria-label="Two-step sign-in"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Two-step sign-in</h2><span className={`rounded-full px-2.5 py-0.5 text-xs ${enabled ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-line text-muted"}`}>{enabled ? "On" : "Off"}</span></div>
     <p className="mt-1 text-sm text-muted">Adds a 6-digit code from an authenticator app (Google Authenticator, Authy, 1Password…) when you sign in. This protects your own account only.</p>
     {msg && <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"}`}>{msg.t}</p>}
     {step === "codes" ? <div className="mt-4 rounded-xl border border-amber-500/40 p-4"><p className="text-sm font-medium">Save these recovery codes now. They are shown only once.</p><p className="mt-1 text-xs text-muted">Each works one time if you lose your phone.</p><ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">{codes.map(c => <li key={c} className="rounded-lg bg-line px-2 py-1">{c}</li>)}</ul><button onClick={() => { setStep("idle"); r.refresh(); }} className="mt-4 h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-bg">I saved them</button></div>

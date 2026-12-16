@@ -1,11 +1,12 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { useState } from "react";
 const OPTS = [["REATTEMPT", "Please try delivering again", "Keep my address and phone as they are."], ["UPDATE_ADDRESS", "My address needs a correction", "Tell us the full correct address."], ["CANCEL", "Cancel my order", "I no longer want this delivery."]] as const;
 export default function NdrReply({ token, current }: { token: string; current?: string | null }) {
   const [c, setC] = useState<string>(current ?? ""); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [done, setDone] = useState(false);
   const send = async () => { setBusy(true); setErr("");
-    try { const r = await fetch("/api/public/ndr", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, choice: c, note }) }); const j = await r.json(); if (j.success) setDone(true); else setErr(j.error?.message ?? "Something went wrong."); }
-    catch { setErr("Network error. Please try again."); } finally { setBusy(false); } };
+    try { const j = await postJson("/api/public/ndr", { token, choice: c, note }); if (j.success) setDone(true); else setErr(j.error?.message ?? "Something went wrong."); }
+    finally { setBusy(false); } };
   if (done) return <div role="status" className="rounded-3xl border border-emerald-500/40 bg-emerald-500/10 p-6 text-center"><div className="text-lg font-semibold">Thank you! ✓</div><p className="mt-1 text-sm text-muted">We have sent your reply to the seller. They will arrange the next step.</p></div>;
   return (<section className="rounded-3xl border border-amber-500/40 bg-amber-500/5 p-5 sm:p-6" aria-label="Delivery help">
     <h2 className="text-lg font-semibold">We could not deliver your parcel</h2><p className="mt-1 text-sm text-muted">Tell us what to do next and the seller will take care of it.</p>

@@ -4,33 +4,34 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, LazyMotion, domAnimation, m as mo } from "framer-motion"; // LazyMotion: loads only the animation features this menu uses
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { ChevronDown, IndianRupee, Menu, Moon, PackageCheck, PhoneCall, Radar, Sun, X } from "lucide-react";
 import Logo from "@/components/Logo";
-const links = [{ href: "/", label: "Home" }, { href: "/pricing", label: "Pricing" }, { href: "/about", label: "About" }, { href: "/contact", label: "Contact" }, { href: "/seller", label: "For sellers" }];
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
-export default function Navbar() {
-  const path = usePathname(); const [scrolled, setScrolled] = useState(false); const [open, setOpen] = useState(false); const [dark, setDark] = useState(false);
+const product = [{ href: "/features#ship", label: "Compare and book", d: "Parcels and B2B cargo", I: PackageCheck }, { href: "/features#track", label: "Track", d: "One timeline for every courier", I: Radar }, { href: "/features#rescue", label: "Failed deliveries", d: "Ask the customer, try again", I: PhoneCall }, { href: "/features#money", label: "COD and weight checks", d: "Find what you are still owed", I: IndianRupee }];
+const links = [{ href: "/pricing", label: "Pricing" }, { href: "/integrations", label: "Integrations" }, { href: "/about", label: "About" }, { href: "/contact", label: "Contact" }];
+const isActive = (path: string, href: string) => path === href || path.startsWith(href + "/");
+export default function Navbar({ signedIn }: { signedIn: boolean }) {
+  const path = usePathname(); const [scrolled, setScrolled] = useState(false); const [open, setOpen] = useState(false); const [menu, setMenu] = useState(false); const [dark, setDark] = useState(false);
   useEffect(() => { setDark(document.documentElement.classList.contains("dark")); const on = () => setScrolled(scrollY > 12); on(); addEventListener("scroll", on, { passive: true }); return () => removeEventListener("scroll", on); }, []);
-  useEffect(() => setOpen(false), [path]);
-  useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => { document.body.style.overflow = ""; removeEventListener("keydown", k); }; }, [open]);
+  useEffect(() => { setOpen(false); setMenu(false); }, [path]);
+  useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); setMenu(false); } }; addEventListener("keydown", k); return () => { document.body.style.overflow = ""; removeEventListener("keydown", k); }; }, [open]);
   const toggle = () => { const d = !dark; setDark(d); setTheme(d); };
-  const Theme = <button onClick={toggle} aria-label="Toggle theme" className="p-2 rounded-xl border border-line hover:bg-card/60 transition">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>;
-  const Cta = (c = "") => <Link href="/#track" className={`rounded-xl bg-[#FF7A00] text-white px-4 py-2 text-sm font-semibold text-center hover:brightness-105 transition ${c}`}>Track Shipment</Link>;
-  if (path.startsWith("/control")) return null; // admin has its own sidebar
+  const theme = <button onClick={toggle} aria-label={dark ? "Use light theme" : "Use dark theme"} className="grid h-11 w-11 place-items-center rounded-xl transition-colors hover:bg-brand/10">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>;
+  const cta = (c = "") => <Link href={signedIn ? "/seller" : "/seller/login?new=1"} onClick={() => setOpen(false)} className={`inline-flex h-11 items-center justify-center rounded-xl bg-flame px-5 text-sm font-semibold text-ink transition hover:brightness-110 ${c}`}>{signedIn ? "Open dashboard" : "Start free"}</Link>;
+  const item = (on: boolean) => `inline-flex h-11 items-center rounded-xl px-3 text-sm font-medium transition-colors hover:bg-brand/10 ${on ? "text-brand underline decoration-accent decoration-2 underline-offset-8" : ""}`;
+  if (path.startsWith("/control") || path === "/seller") return null; // admin and the seller workspace have their own menu
   return (<>
-    <header className={`sticky top-0 z-50 transition-all ${scrolled || open ? "bg-bg/60 backdrop-blur-xl border-b border-line" : "border-b border-transparent"}`}>
-      <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
+    <header className="sticky top-0 z-50 px-2 pt-2 sm:px-4">
+      <div className={`mx-auto flex h-16 max-w-[84rem] items-center justify-between gap-4 rounded-2xl px-3 transition-[background-color,box-shadow] duration-300 sm:px-5 ${scrolled || open || menu ? "bg-card shadow-[0_18px_40px_-26px_rgb(11_15_74/.6)]" : ""}`}>
         <Link href="/" aria-label="Vyoma Route home" className="shrink-0"><Logo size={34} /></Link>
-        <nav className="hidden lg:flex items-center gap-7 text-sm whitespace-nowrap">{links.map(l => <Link key={l.href} href={l.href} aria-current={isActive(path, l.href) ? "page" : undefined} className={`relative py-1 transition ${isActive(path, l.href) ? "font-semibold text-brand after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand" : "text-muted hover:text-fg"}`}>{l.label}</Link>)}{Theme}{Cta()}</nav>
-        <div className="lg:hidden flex gap-2">{Theme}<button aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(o => !o)} className="p-2 rounded-xl border border-line">{open ? <X size={18} /> : <Menu size={18} />}</button></div>
+        <nav aria-label="Main" className="hidden items-center whitespace-nowrap lg:flex">
+          <div className="relative" onMouseLeave={() => setMenu(false)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
+            <button aria-expanded={menu} aria-controls="product-menu" onClick={() => setMenu(v => !v)} className={`${item(isActive(path, "/features"))} gap-1`}>Product<ChevronDown size={16} className={`transition-transform ${menu ? "rotate-180" : ""}`} /></button>
+            <div id="product-menu" className={`absolute left-0 top-full w-[34rem] pt-3 transition-[opacity,transform,visibility] duration-200 ${menu ? "visible opacity-100" : "invisible -translate-y-1 opacity-0"}`}><ul className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-card p-2 shadow-[0_30px_60px_-30px_rgb(11_15_74/.6)]">{product.map(({ href, label, d, I }) => <li key={href}><Link href={href} onClick={() => setMenu(false)} className="flex gap-3 rounded-xl p-3 transition-colors hover:bg-brand/10"><I size={20} className="mt-0.5 shrink-0 text-brand" /><span><span className="block text-sm font-semibold">{label}</span><span className="block text-sm text-muted">{d}</span></span></Link></li>)}</ul></div></div>
+          {links.map(l => <Link key={l.href} href={l.href} aria-current={isActive(path, l.href) ? "page" : undefined} className={item(isActive(path, l.href))}>{l.label}</Link>)}<Link href="/#track" className={item(false)}>Track a parcel</Link></nav>
+        <div className="hidden items-center gap-1 lg:flex">{theme}{!signedIn && <Link href="/seller/login" className={item(isActive(path, "/seller"))}>Log in</Link>}{cta("ml-1")}</div>
+        <div className="flex gap-1 lg:hidden">{theme}<button aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(o => !o)} className="grid h-11 w-11 place-items-center rounded-xl border border-line">{open ? <X size={20} /> : <Menu size={20} />}</button></div>
       </div></header>
-    <LazyMotion features={domAnimation} strict><AnimatePresence>{open && <mo.div key="overlay" className="fixed inset-0 z-40 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} onClick={() => setOpen(false)}>
-      <div className="absolute inset-0 bg-bg/30 backdrop-blur-2xl backdrop-saturate-150" />
-      <mo.nav aria-label="Mobile" onClick={e => e.stopPropagation()} className="liquid absolute inset-x-4 top-20 rounded-3xl p-6"
-        initial={{ opacity: 0, y: -18, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12, scale: 0.97 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}>
-        <ul className="space-y-1">{links.map((l, i) => <mo.li key={l.href} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.06 + i * 0.06 }}>
-          <Link href={l.href} aria-current={isActive(path, l.href) ? "page" : undefined} className={`relative flex items-center justify-between rounded-xl px-4 py-3 text-lg transition ${isActive(path, l.href) ? "bg-brand/15 font-semibold text-brand" : "font-medium hover:bg-card/50"}`}>
-            {isActive(path, l.href) && <span className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-full bg-brand" />}{l.label}{isActive(path, l.href) && <span className="text-xs font-medium uppercase tracking-widest opacity-80">You're here</span>}</Link></mo.li>)}</ul>
-        <mo.div className="mt-4 grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>{Cta("py-3")}</mo.div>
-      </mo.nav></mo.div>}</AnimatePresence></LazyMotion></>);
+    <LazyMotion features={domAnimation} strict><AnimatePresence>{open && <mo.nav key="m" aria-label="Mobile" data-lenis-prevent className="fixed inset-0 z-40 overflow-y-auto bg-bg px-5 pb-8 pt-24 lg:hidden" initial={{ clipPath: "inset(0% 0% 100% 0%)" }} animate={{ clipPath: "inset(0% 0% 0% 0%)" }} exit={{ clipPath: "inset(0% 0% 100% 0%)" }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
+      <ul className="divide-y divide-line border-y border-line">{[{ href: "/features", label: "Product" }, ...links, { href: "/#track", label: "Track a parcel" }, ...(signedIn ? [] : [{ href: "/seller/login", label: "Log in" }])].map(l => <li key={l.href}><Link href={l.href} onClick={() => setOpen(false)} aria-current={isActive(path, l.href) ? "page" : undefined} className={`block py-4 font-display text-2xl font-bold ${isActive(path, l.href) ? "text-brand" : ""}`}>{l.label}</Link></li>)}</ul>
+      {cta("mt-6 h-14 w-full text-base")}</mo.nav>}</AnimatePresence></LazyMotion></>);
 }

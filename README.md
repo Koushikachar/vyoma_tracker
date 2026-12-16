@@ -40,6 +40,8 @@ Next.js 15.5 (App Router, React 19) and Tailwind CSS 4 (CSS-first: theme tokens 
 Run `npm install` (it runs `prisma generate` automatically) or `npx prisma generate`. Stop `npm run dev` first on Windows. Then run `npx prisma db push` so the database has all tables.
 
 ## Billing, demo data and CSV (latest changes)
+Monthly plans are switched off: sellers pay per parcel only. Set `NEXT_PUBLIC_SUBSCRIPTIONS=true` and rebuild to sell them again.
+
 - **Monthly and yearly plans.** A year costs 10 x the monthly price and lasts 365 days. Admins set only the monthly price (Control > Plans). Both the Pricing page and the seller Plan & billing tab have a Monthly / Yearly switch.
 - **Plan activates right after payment.** Razorpay sends the buyer back to `/seller?paid=1&razorpay_*`; the signature is verified and the link is re-checked with Razorpay, so the plan is active on that very page load. The webhook (`/api/webhooks/razorpay`) and the "I have paid, check my payment" button use the same idempotent routine (`lib/seller/billing.ts`), so nothing is ever granted twice.
 - **Demo data.** Orders tab > "Load demo data" adds 12 `DEMO-` orders (all statuses, NDR cases, high-risk COD) using the built-in test carrier; "Remove demo data" deletes only `DEMO-` orders. `public/sample-orders.csv` is a ready file to try "Import CSV".

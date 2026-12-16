@@ -10,7 +10,7 @@ import { CarrierAdapter, TrackingError, VyomaStatus, NormalizedEvent } from "../
 const DEFAULT_BASE = "https://app.elite.ekartlogistics.in";
 const RULES: [RegExp, VyomaStatus][] = [
   [/rto.*(deliver|received)|returned to (seller|origin)/i, "RETURNED"], [/rto|return/i, "RTO"], [/out for delivery/i, "OUT_FOR_DELIVERY"], [/undeliver|not delivered|attempt/i, "DELIVERY_ATTEMPTED"],
-  [/delivered/i, "DELIVERED"], [/created|manifest|booked|pickup (scheduled|pending)/i, "ORDER_CREATED"], [/picked/i, "PICKED_UP"], [/destination|delivery hub|reached.*hub/i, "AT_DESTINATION_HUB"],
+  [/delivered/i, "DELIVERED"], [/created|manifest|booked|order placed|not picked|out for pickup|pickup (scheduled|pending)/i, "ORDER_CREATED"], [/picked/i, "PICKED_UP"], [/destination|delivery hub|reached.*hub/i, "AT_DESTINATION_HUB"],
   [/transit|dispatch|shipped|bagged|received at/i, "IN_TRANSIT"], [/hold|damag|lost|delay|misrout|cancel/i, "EXCEPTION"],
 ];
 export const mapEkart = (s: string): VyomaStatus => RULES.find(([r]) => r.test(s))?.[1] ?? "UNKNOWN";
@@ -69,7 +69,7 @@ export const ekart: CarrierAdapter = {
         .filter((x: any) => x.eventTime).map(({ eventTime, text, h }: any) => ({ eventTime, status: mapEkart(text), rawStatus: String(h.status ?? ""), description: h.public_description ?? h.description, location: h.city ?? h.hub_name, source: "ekart" }))
         .sort((a: NormalizedEvent, b: NormalizedEvent) => +new Date(a.eventTime) - +new Date(b.eventTime));
       const last = events.at(-1); const rawNow = String(e.status ?? s0.status ?? last?.rawStatus ?? "");
-      const now: VyomaStatus = e.delivered === true ? "DELIVERED" : rawNow ? mapEkart(`${rawNow} ${last?.description ?? ""}`) : last?.status ?? "UNKNOWN";
+      const now: VyomaStatus = e.delivered === true ? ((typeof e.rto === "boolean" ? e.rto : events.some(x => /rto|return/i.test(x.rawStatus))) ? "RETURNED" : "DELIVERED") : /* a return is also "delivered", but to the seller */ rawNow ? mapEkart(`${rawNow} ${last?.description ?? ""}`) : last?.status ?? "UNKNOWN";
       return { trackingId, carrier: { code: "ekart", name: "Ekart" }, currentStatus: now, currentStatusRaw: rawNow, lastUpdatedAt: last?.eventTime ?? new Date().toISOString(),
         estimatedDeliveryAt: istDate(e.expected_delivery_date ?? s0.expected_delivery_date), origin: events[0]?.location, destination: undefined, events };
     }

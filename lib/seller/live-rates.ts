@@ -1,9 +1,8 @@
 import { xbCall } from "@/lib/carriers/xpressbees";
 import { b2bCall } from "@/lib/carriers/delhivery/b2b";
 import { ekartCall } from "@/lib/carriers/ekart";
-import { decrypt } from "@/lib/encryption/aes";
 import type { Quote } from "@/lib/seller/recommend";
-// Live prices from the SELLER's own courier accounts (Connections tab), never the platform's. A courier that fails or does not serve the
+// Live prices from the courier accounts it is given (the platform's). A courier that fails or does not serve the
 // pincode is reported with the reason; a price is never guessed. All three couriers' prices were checked live.
 export type Box = { n: number; l: number; b: number; h: number }; // n boxes of one size, in cm
 export const boxCount = (b: Box[]) => b.reduce((s, x) => s + x.n, 0);
@@ -18,7 +17,7 @@ export async function delhiveryQuotes(token: string, s: LiveShip): Promise<LiveQ
   const D = "Delhivery"; const vol = s.dims ? (s.dims.l * s.dims.b * s.dims.h) / 5000 : 0; const grams = Math.ceil(Math.max(s.weightKg, vol) * 1000);
   try {
     const [pin, origin] = await Promise.all([s.pincode, s.origin].map(c => get(`/c/api/pin-codes/json/?filter_codes=${c}`, token)));
-    if (pin.status === 401 || pin.status === 403) return [no(D, D, "Delhivery rejected your token")];
+    if (pin.status === 401 || pin.status === 403) return [no(D, D, "Delhivery is not available right now")];
     const from = (await origin.json().catch(() => null))?.delivery_codes; if (Array.isArray(from) && (!from.length || from[0]?.postal_code?.pickup === "N")) return [no(D, D, PICKUP(s.origin))];
     const codes = (await pin.json().catch(() => null))?.delivery_codes;
     if (Array.isArray(codes)) { if (!codes.length) return [no(D, D, "Does not deliver to this pincode")]; if (codes[0]?.postal_code?.[s.cod ? "cod" : "pre_paid"] === "N") return [no(D, D, s.cod ? "No COD at this pincode" : "No prepaid delivery at this pincode")]; }
@@ -35,7 +34,7 @@ export async function xpressbeesQuotes(email: string, password: string, s: LiveS
     if (body?.status !== true || !Array.isArray(body.data)) { const why = String(body?.message ?? (typeof body?.data === "string" ? body.data : "No price returned")); return [no(X, X, /origin pincode/i.test(why) ? PICKUP(s.origin) : why.slice(0, 120))]; }
     const q = body.data.flatMap((c: any): LiveQuote[] => { const cost = num(c.total_charges); const name = String(c.name ?? "").trim(); return cost ? [{ carrier: X, service: String(c.id ?? ""), courier: !name ? X : /xpress\s*bees/i.test(name) ? name : `${X} ${name}`, eligible: true, reasons: [], cost, etaDays: null, parts: `Live price${c.chargeable_weight ? `, charged for ${c.chargeable_weight} g` : ` for ${grams} g`}` }] : []; });
     return q.length ? q : [no(X, X, "Does not deliver to this pincode")];
-  } catch (e) { return [no(X, X, /login/.test(String((e as { internal?: string }).internal)) ? "Xpressbees rejected your login" : "Xpressbees could not be reached")]; }
+  } catch (e) { return [no(X, X, /login/.test(String((e as { internal?: string }).internal)) ? "Xpressbees is not available right now" : "Xpressbees could not be reached")]; }
 }
 // Ekart prices any pincode, even ones that do not exist, so coverage is checked first with its pincode call.
 export async function ekartQuotes(login: string, s: LiveShip): Promise<LiveQuote[]> {
@@ -43,7 +42,7 @@ export async function ekartQuotes(login: string, s: LiveShip): Promise<LiveQuote
   try { const [a, b] = await Promise.all([pin(s.origin), pin(s.pincode)]);
     if (!a?.forward_pickup) return [no(E, E, PICKUP(s.origin))]; if (!b?.forward_drop) return [no(E, E, "Does not deliver to this pincode")];
     if (s.cod && !b.cod) return [no(E, E, "No COD at this pincode")]; if (s.cod && s.amount > Number(b.max_cod_amount)) return [no(E, E, `COD limit here is ₹${b.max_cod_amount}`)];
-  } catch (e) { return [no(E, E, /auth HTTP/.test(String((e as { internal?: string }).internal)) ? "Ekart rejected your login" : "Ekart could not be reached")]; }
+  } catch (e) { return [no(E, E, /auth HTTP/.test(String((e as { internal?: string }).internal)) ? "Ekart is not available right now" : "Ekart could not be reached")]; }
   return Promise.all((["SURFACE", "EXPRESS"] as const).map(async service => { const name = `${E} ${service === "SURFACE" ? "Surface" : "Express"}`;
     try {
       const r = await ekartCall(login, "POST", "/data/v3/serviceability", { pickupPincode: s.origin, dropPincode: s.pincode, length: String(Math.ceil(s.dims?.l ?? 10)), width: String(Math.ceil(s.dims?.b ?? 10)), height: String(Math.ceil(s.dims?.h ?? 10)), weight: String(Math.ceil(s.weightKg * 1000)), paymentType: s.cod ? "COD" : "Prepaid", serviceType: service, codAmount: s.cod ? String(s.amount) : "0", invoiceAmount: String(s.amount || 1) });
@@ -64,8 +63,5 @@ export async function delhiveryB2bQuotes(cred: string, s: LiveShip): Promise<Liv
     const r = await b2bCall(cred, "POST", "/freight/estimate", { dimensions: (s.boxes ?? []).map(b => ({ length_cm: Math.ceil(b.l), width_cm: Math.ceil(b.b), height_cm: Math.ceil(b.h), box_count: b.n })), weight_g: Math.ceil(s.weightKg * 1000), cheque_payment: false, source_pin: s.origin, consignee_pin: s.pincode, payment_mode: s.cod ? "cod" : "prepaid", ...(s.cod ? { cod_amount: s.amount } : {}), inv_amount: s.amount });
     const cost = r.http === 200 ? num(r.body?.data?.total) : null; if (!cost) return [no(D, name, String(r.body?.error?.message ?? "Delhivery did not return a price").slice(0, 120))];
     return [{ carrier: D, courier: name, service: "B2B", eligible: true, reasons: [], cost, etaDays: null, parts: `Live price with tax, charged for ${r.body.data.charged_wt} kg` }];
-  } catch (e) { return [no(D, name, /login failed: HTTP/.test(String((e as { internal?: string }).internal)) ? "Delhivery rejected your B2B login" : "Delhivery could not be reached")]; }
+  } catch (e) { return [no(D, name, /login failed: HTTP/.test(String((e as { internal?: string }).internal)) ? "Delhivery is not available right now" : "Delhivery could not be reached")]; }
 }
-export const COURIER_KINDS = ["DELHIVERY", "XPRESSBEES", "EKART"], B2B_KINDS = ["DELHIVERY_B2B", "EKART"]; // Connection.kind values that give live prices and can be booked
-export const allQuotes = async (conns: { kind: string; encKey: string; encSecret: string | null }[], s: LiveShip) =>
-  (await Promise.all(conns.filter(c => (s.boxes ? B2B_KINDS : COURIER_KINDS).includes(c.kind)).map(c => c.kind === "DELHIVERY_B2B" ? delhiveryB2bQuotes(decrypt(c.encKey), s) : c.kind === "DELHIVERY" ? delhiveryQuotes(decrypt(c.encKey), s) : c.kind === "EKART" ? ekartQuotes(decrypt(c.encKey), s) : c.encSecret ? xpressbeesQuotes(decrypt(c.encKey), decrypt(c.encSecret), s) : []))).flat();

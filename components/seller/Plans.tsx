@@ -1,4 +1,5 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { fmtDate } from "@/lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,13 +9,13 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export default function Plans({ plan, until, justPaid, plans }: { plan: Plan; until: string | null; justPaid: boolean; plans: Record<Plan, Info> }) {
   const r = useRouter(); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState(""); const [note, setNote] = useState(""); const [iv, setIv] = useState<Interval>("MONTHLY"); const asked = useRef(false);
   const buy = async (p: string) => { setBusy(p); setErr("");
-    try { const res = await fetch("/api/seller/billing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan: p, interval: iv }) }); const j = await res.json(); if (j.success) window.location.assign(j.url); else setErr(j.error?.message ?? "Something went wrong."); }
-    catch { setErr("Network error. Please try again."); } finally { setBusy(null); } };
+    try { const j = await postJson("/api/seller/billing", { plan: p, interval: iv }); if (j.success) window.location.assign(j.url); else setErr(j.error?.message ?? "Something went wrong."); }
+    finally { setBusy(null); } };
   // Asks Razorpay directly whether a payment went through (covers a late or missing webhook).
   const check = async (quiet = false) => { setBusy("sync"); setErr(""); if (!quiet) setNote("");
-    try { const res = await fetch("/api/seller/billing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sync" }) }); const j = await res.json();
+    try { const j = await postJson("/api/seller/billing", { action: "sync" });
       if (!j.success) setErr(j.error?.message ?? "Could not check the payment."); else if (j.activated) { setNote("Payment confirmed. Your plan is active."); r.refresh(); } else if (!quiet) setNote("No new payment found yet. If you just paid, wait a few seconds and try again."); }
-    catch { setErr("Network error. Please try again."); } finally { setBusy(null); } };
+    finally { setBusy(null); } };
   useEffect(() => { if (justPaid && plan === "FREE" && !asked.current) { asked.current = true; void check(true); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const seg = (on: boolean) => `h-10 rounded-full px-4 text-sm font-medium transition ${on ? "bg-brand text-white shadow dark:text-[rgb(6_8_18)]" : "text-muted hover:text-fg"}`;
   return (<section className="space-y-5" aria-label="Plan and billing">

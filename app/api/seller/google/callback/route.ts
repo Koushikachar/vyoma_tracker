@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
   if (m) {
     if (m.suspendedAt) return fail("suspended");
     if (m.mfaEnabledAt) return fail("mfa"); // Google must not bypass the account's own second step
-    if (!m.emailVerifiedAt) await prisma.merchant.update({ where: { id: m.id }, data: { emailVerifiedAt: new Date() } });
+    if (!m.emailVerifiedAt) await prisma.$transaction([ // whoever signed up never proved they own this email: their password and sessions stop working here
+      prisma.merchant.update({ where: { id: m.id }, data: { emailVerifiedAt: new Date(), passwordHash: hashPassword(randomBytes(32).toString("base64url")) } }), prisma.merchantSession.deleteMany({ where: { merchantId: m.id } })]);
     await startSellerSession(m.id); return back("/seller");
   }
   const t = await prisma.teamMember.findUnique({ where: { email: g.email }, include: { merchant: true } });

@@ -1,4 +1,5 @@
 "use client";
+import { postJson } from "@/lib/post-json";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, UserPlus } from "lucide-react";
@@ -17,9 +18,9 @@ export default function UsersAdmin({ users, selfId }: { users: { id: string; ema
   const [msg, setMsg] = useState(""); const [made, setMade] = useState<any>(null); const [busy, setBusy] = useState(false);
   const call = async (b: object) => {
     setMsg(""); setBusy(true);
-    try { const res = await fetch("/api/control/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ current: pw, ...b }) }); const j = await res.json();
+    try { const j = await postJson("/api/control/users", { current: pw, ...b });
       if (!j.success) { setMsg(j.error?.message ?? "Failed."); return; } r.refresh(); return j; }
-    catch { setMsg("Network error. Please try again."); } finally { setBusy(false); }
+    finally { setBusy(false); }
   };
   const locked = !pw || busy;
   return (<div className="space-y-5">

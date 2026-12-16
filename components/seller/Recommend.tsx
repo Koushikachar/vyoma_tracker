@@ -1,4 +1,6 @@
 "use client";
+import { CARD, INPUT, Notice } from "@/components/ui";
+import { postJson } from "@/lib/post-json";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { quote, rankQuotes, type Card, type Mode } from "@/lib/seller/recommend";
@@ -6,23 +8,23 @@ import type { LiveQuote } from "@/lib/seller/live-rates";
 import { stats } from "@/components/seller/Analytics";
 type Rate = Card & { id: string };
 type O = { orderNo: string; pincode: string | null; paymentType: string; amount: number; awb: string | null; carrierCode: string | null; carrierName: string | null; status: string; createdAt: string; shippedAt: string | null; deliveredAt: string | null };
-const inp = "h-11 w-full min-w-0 rounded-xl border border-line bg-card px-3 text-sm text-fg outline-none placeholder:text-muted focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30";
-const card = "rounded-2xl border border-line bg-card/70 p-4 backdrop-blur sm:p-5"; const MODES: [Mode, string][] = [["cheapest", "Cheapest"], ["fastest", "Fastest"], ["best", "Best overall"]];
+const inp = INPUT;
+const card = CARD; const MODES: [Mode, string][] = [["cheapest", "Cheapest"], ["fastest", "Fastest"], ["best", "Best overall"]];
 const blank = { courier: "", baseRate: "", baseKg: "0.5", extraRate: "0", extraKg: "0.5", codFee: "0", codPercent: "0", etaDays: "", maxKg: "", codAllowed: true, prefixes: "" };
 export default function Recommend({ rates, orders, canEdit }: { rates: Rate[]; orders: O[]; canEdit: boolean }) {
   const r = useRouter(); const [f, setF] = useState(blank); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null); const [busy, setBusy] = useState(false);
   const [c, setC] = useState({ weight: "", pincode: "", cod: false, amount: "", mode: "cheapest" as Mode, order: "" });
   const [live, setLive] = useState<{ key: string; origin: string; quotes: LiveQuote[] } | null>(null); const liveKey = [c.weight, c.pincode, c.cod, c.amount].join("|"); // prices belong to one exact parcel: any edit hides them
-  const post = async (b: object, ok: string, after?: () => void) => { setBusy(true); setMsg(null); try { const res = await fetch("/api/seller/rates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await res.json(); if (j.success) { setMsg({ ok: true, t: ok }); after?.(); r.refresh(); } else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); } catch { setMsg({ ok: false, t: "Network error. Please try again." }); } finally { setBusy(false); } };
+  const post = async (b: object, ok: string, after?: () => void) => { setBusy(true); setMsg(null); try { const j = await postJson("/api/seller/rates", b); if (j.success) { setMsg({ ok: true, t: ok }); after?.(); r.refresh(); } else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); } finally { setBusy(false); } };
   const perf = (courier: string) => { const l = orders.filter(o => (o.carrierName ?? o.carrierCode ?? "").toLowerCase().includes(courier.toLowerCase())); if (!l.length) return null; const s = stats(l as any, new Set()); return { done: s.done, deliveryPct: s.deliveryPct }; };
   const w = Number(c.weight), ready = w > 0 && /^[1-9]\d{5}$/.test(c.pincode); const liveNow = live?.key === liveKey ? live : null;
-  const fetchLive = async () => { setBusy(true); setMsg(null); try { const res = await fetch("/api/seller/rates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "live", weightKg: w, pincode: c.pincode, cod: c.cod, amount: Number(c.amount) || 0 }) }); const j = await res.json(); if (j.success) setLive({ key: liveKey, origin: j.origin, quotes: j.quotes }); else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); } catch { setMsg({ ok: false, t: "Network error. Please try again." }); } finally { setBusy(false); } };
+  const fetchLive = async () => { setBusy(true); setMsg(null); try { const j = await postJson("/api/seller/rates", { action: "live", weightKg: w, pincode: c.pincode, cod: c.cod, amount: Number(c.amount) || 0 }); if (j.success) setLive({ key: liveKey, origin: j.origin, quotes: j.quotes }); else setMsg({ ok: false, t: j.error?.message ?? "Failed." }); } finally { setBusy(false); } };
   const res = useMemo(() => ready ? rankQuotes([...rates.map(x => quote(x, { weightKg: w, pincode: c.pincode, cod: c.cod, amount: Number(c.amount) || 0 }, perf(x.courier))), ...(liveNow?.quotes ?? []).map(q => ({ ...q, perf: perf(q.carrier) }))], c.mode) : null, [rates, c, orders, liveNow]); // eslint-disable-line
   const pick = (no: string) => { const o = orders.find(x => x.orderNo === no); setC({ ...c, order: no, ...(o ? { pincode: o.pincode ?? "", cod: o.paymentType === "COD", amount: String(o.amount) } : {}) }); };
   const n = (v: string) => Number(v); const valid = f.courier.trim().length >= 2 && f.baseRate !== "" && f.etaDays !== "";
   return (<section className="space-y-5" aria-label="Courier choice">
-    <p className="text-sm text-muted">Compare couriers by <b>live prices</b> from your own Delhivery, Xpressbees and Ekart accounts, plus any contract rates you enter below. Nothing is guessed: you also see your real delivery rate with each courier once you have shipments with them. To book a parcel, use the Ship tab.</p>
-    {msg && <p role="status" className={`rounded-xl border px-4 py-2.5 text-sm ${msg.ok ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" : "border-red-500/40 text-red-500"}`}>{msg.t}</p>}
+    <p className="text-sm text-muted">Compare our <b>live prices</b> for Delhivery, Xpressbees and Ekart, plus any contract rates you enter below. Nothing is guessed: you also see your real delivery rate with each courier once you have shipments with them. To book a parcel, use the Ship tab.</p>
+    <Notice msg={msg} />
     <div className={card}><h2 className="font-semibold">Compare for a parcel</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5"><select aria-label="Pick an order" className={`field ${inp} col-span-2 lg:col-span-1`} value={c.order} onChange={e => pick(e.target.value)}><option value="">Pick an order…</option>{orders.filter(o => o.status === "NEW").slice(0, 100).map(o => <option key={o.orderNo} value={o.orderNo}>{o.orderNo}</option>)}</select>
         <input className={inp} inputMode="decimal" placeholder="Billable weight (kg)" aria-label="Weight in kg" value={c.weight} onChange={e => setC({ ...c, weight: e.target.value })} /><input className={inp} inputMode="numeric" maxLength={6} placeholder="Delivery pincode" aria-label="Delivery pincode" value={c.pincode} onChange={e => setC({ ...c, pincode: e.target.value })} />

@@ -6,7 +6,7 @@ import { getMerchant } from "@/lib/seller/auth";
 import { audit } from "@/lib/seller/audit";
 import { canDo } from "@/lib/seller/roles";
 import { rateLimit } from "@/lib/tracking/rate-limit";
-import { COURIER_KINDS, allQuotes } from "@/lib/seller/live-rates";
+import { platformShippers, sellerQuotes, takes } from "@/lib/seller/couriers";
 const n = (max: number, min = 0) => z.number().finite().min(min).max(max);
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("rate-save"), courier: z.string().trim().min(2).max(40), baseRate: n(100000), baseKg: n(1000, 0.01), extraRate: n(100000), extraKg: n(1000, 0.01), codFee: n(100000), codPercent: n(100), etaDays: z.number().int().min(1).max(60), maxKg: n(100000, 0.01).nullable(), codAllowed: z.boolean(), pincodePrefixes: z.array(z.string().regex(/^\d{1,6}$/)).max(200) }),
@@ -21,11 +21,11 @@ export async function POST(req: NextRequest) {
   if (!(await rateLimit(`rates:${m.id}`, 60, 60_000))) return fail("Too many requests. Please wait a moment.", 429);
   const p = body.safeParse(await req.json().catch(() => null)); if (!p.success) return fail("Please check the numbers."); const d = p.data;
   if (d.action === "live") { // read-only price check: nothing is booked
-    const [pickup, conns] = await Promise.all([prisma.pickupLocation.findFirst({ where: { merchantId: m.id }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: { pincode: true } }), prisma.connection.findMany({ where: { merchantId: m.id, kind: { in: COURIER_KINDS } } })]);
-    if (!conns.length) return fail("Connect Delhivery, Xpressbees or Ekart in the Connections tab first."); if (!pickup) return fail("Add a pickup location in Team & setup first. Couriers price from that pincode.");
+    const [pickup, all] = await Promise.all([prisma.pickupLocation.findFirst({ where: { merchantId: m.id }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: { pincode: true } }), platformShippers()]);
+    if (!all.some(x => takes(x, false))) return fail("No courier is available right now.", 503); if (!pickup) return fail("Add a pickup location in Team & setup first. Couriers price from that pincode.");
     if (!(await rateLimit(`live-rates:${m.id}`, 10, 60_000)) || !(await rateLimit("live-rates:all", 13, 60_000))) return fail("Too many price checks. Please wait a minute.", 429); // Delhivery allows 40 rate calls a minute per server; each check makes up to 3
     const s = { origin: pickup.pincode, pincode: d.pincode, weightKg: d.weightKg, cod: d.cod, amount: d.amount };
-    const quotes = await allQuotes(conns, s);
+    const quotes = await sellerQuotes(all, s);
     return NextResponse.json({ success: true, origin: pickup.pincode, quotes });
   }
   if (d.action === "rate-delete") { await prisma.rateCard.deleteMany({ where: { id: d.id, merchantId: m.id } }); await audit(m.id, "rates.delete", "rateCard", d.id); return NextResponse.json({ success: true }); }

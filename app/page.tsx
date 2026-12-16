@@ -1,42 +1,55 @@
 import { CATALOG } from "@/lib/carriers/catalog";
-import { STATUSES } from "@/lib/carriers/types";
-import Horizon from "@/components/Horizon";
 import Link from "next/link";
+import { ArrowRight, Truck } from "lucide-react";
+import Horizon from "@/components/Horizon";
+import { SUBSCRIPTIONS } from "@/lib/seller/plans";
 import TrackForm from "@/components/tracking/TrackForm";
-import Timeline from "@/components/timeline/Timeline";
-import { Search, GitMerge, Route as RouteIcon, ShieldCheck } from "lucide-react";
-const steps = [[Search, "Enter your ID", "Paste any tracking number or AWB. We detect the carrier, or you pick it."], [GitMerge, "We normalize it", "Each carrier speaks differently. We translate it into one standard status."], [RouteIcon, "See one timeline", "A clean journey from pickup to doorstep, in plain language."]] as const;
-const demo = [{ status: "ORDER_CREATED", location: "Hyderabad", eventTime: "2026-10-01T09:00:00Z" }, { status: "PICKED_UP", location: "Hyderabad", eventTime: "2026-10-01T15:00:00Z" },
-  { status: "IN_TRANSIT", location: "Nagpur", eventTime: "2026-10-02T21:00:00Z" }, { status: "OUT_FOR_DELIVERY", location: "Bengaluru", eventTime: "2026-10-04T08:00:00Z" }];
+import CompareDemo from "@/components/marketing/CompareDemo";
+import Film from "@/components/marketing/Film";
+import { BookScene, MoneyScene, RescueScene, TrackScene } from "@/components/marketing/Scenes";
 const couriers = CATALOG.filter(c => c.code !== "ship24").map(c => c.name);
-const stats: [string, string][] = [[`${couriers.length}+`, "Couriers covered"], ["1", "Tracking ID"], [`${STATUSES.length - 1}`, "Clear statuses"], ["24/7", "Self-serve tracking"]]; // real counts from the code, no invented metrics
-const eyebrow = "text-xs font-semibold uppercase tracking-[0.2em] text-accent";
+const PANELS = [
+  { t: "Book parcels and cargo from one screen", d: "Enter the order once. Pick a courier, print the label, request the pickup. Send one small parcel or a load of boxes in different sizes with its invoice and e-way bill.", plan: "Works on every plan, including Free", cls: "bg-route text-white", soft: "text-white/85", Scene: BookScene },
+  { t: "Give customers a tracking page that looks like yours", d: "Your name, colour and logo, in plain language. No courier jargon, and no more “where is my order?” calls for parcels that are already on the way.", plan: "Branded pages start on the Growth plan", cls: "bg-flame text-ink", soft: "text-ink/85", Scene: TrackScene },
+  { t: "Save the delivery before it comes back", d: "A failed delivery becomes a case. Send the customer a link, they choose a new time or address, and you pass it to the courier.", plan: "The failed-delivery inbox starts on the Growth plan", cls: "bg-sun text-ink", soft: "text-ink/85", Scene: RescueScene },
+  { t: "Find the COD money you are still owed", d: "Ship from your wallet and see the COD money coming to your bank. Parcels you ship elsewhere count too: check the courier’s settlement file for short or late payments.", plan: "File checks are part of the Scale plan", cls: "bg-ink text-white", soft: "text-white/85", Scene: MoneyScene },
+];
+const STEPS: [string, string][] = [["Add your address and some money", "Tell us where to collect and who you are, then top up your wallet with UPI, card or net banking. No courier contract needed."], ["Bring in your orders", "Type them in, import a CSV, or pull new orders from Shopify or WooCommerce."], ["Compare, book, send the link", "See live prices for that exact parcel and book one, or let us pick the best. Then share the tracking link on WhatsApp."]];
+const FAQ: [string, string][] = [["Do I need my own courier account?", "No. We book on ours, and you pay from your wallet."], ["What does the price include?", "The price you see is the price taken from your wallet, with our service fee and GST included. If the courier later finds a different weight or brings the parcel back, that cost is charged separately."], ["Can I track parcels without booking here?", "Yes. Paste any tracking number at the top of this page. Coverage depends on the courier."]];
+const start = "inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-ink px-7 font-semibold text-white transition-colors hover:bg-route";
 export default function Home() {
   return (<>
-    <section id="hero" className="relative overflow-hidden"><div className="aurora" data-parallax="14" aria-hidden /><div className="grid-bg" aria-hidden />
-      <div data-stagger className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 pt-16 sm:pt-24 text-center">
-        <span className="inline-flex max-w-full items-center gap-2 rounded-full glass px-4 py-1.5 text-[11px] font-semibold tracking-wider sm:tracking-widest uppercase text-brand"><ShieldCheck size={14} className="text-accent" />Smarter shipping. Seamless growth.</span>
-        <h1 data-hero className="mt-7 text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.05]">Track Every Shipment.<br /><span className="grad">From One Place.</span></h1>
-        <p className="mt-5 text-base sm:text-lg text-muted max-w-xl mx-auto">Ekart, Delhivery and more in one simple timeline. Paste a tracking ID and see exactly where your parcel is.</p>
-        <div className="mt-9"><TrackForm /></div></div>
-      <Horizon className="relative mt-10 sm:mt-14 block h-28 w-full sm:h-44 lg:h-56" /></section>
-    {/* Couriers we track: one slow, endless strip (pauses on hover, still for reduced-motion users) */}
-    <section aria-label="Couriers we track" className="overflow-hidden border-b border-line bg-card/70 py-5">
-      <div className="marquee flex text-sm font-semibold text-muted">{[...couriers, ...couriers].map((c, i) => <span key={i} aria-hidden={i >= couriers.length || undefined} className="flex items-center gap-10 whitespace-nowrap pr-10">{c}<i className="h-1.5 w-1.5 rounded-full bg-accent" /></span>)}</div></section>
-    <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 sm:pt-20"><div data-reveal className="contours overflow-hidden rounded-[2rem] bg-[#2A1B8D] text-white shadow-[0_30px_70px_-35px_#2A1B8D]">
-      <dl data-stagger className="grid grid-cols-2 lg:grid-cols-4">{stats.map(([v, l], i) => <div key={l} className={`px-5 py-8 text-center sm:py-10 ${i % 2 ? "" : "border-r border-white/10"} ${i < 2 ? "border-b border-white/10 lg:border-b-0" : ""} ${i === 1 ? "lg:border-r" : ""}`}>
-        <dt className="sr-only">{l}</dt><dd className="font-display text-4xl font-bold sm:text-5xl">{v.replace(/\+$/, "")}{v.endsWith("+") && <span className="text-[#FF7A00]">+</span>}</dd><dd className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#FFC107]">{l}</dd></div>)}</dl></div></section>
-    <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-24"><div data-reveal><p className={eyebrow}>How it works</p><h2 className="mt-2 text-3xl sm:text-4xl font-bold">How Vyoma Route works</h2></div>
-      <div data-stagger className="mt-10 grid gap-5 md:grid-cols-3">{steps.map(([I, t, d], n) => <div key={t} className="group relative overflow-hidden rounded-2xl border border-line bg-card/80 p-7 transition hover:-translate-y-1 hover:shadow-[0_20px_50px_-30px_rgb(var(--brand)/.5)]">
-        <span className="absolute left-0 top-7 h-10 w-1 rounded-r-full bg-accent" /><div className="flex items-center justify-between"><span className="grid place-items-center w-11 h-11 rounded-xl bg-brand/10 text-brand"><I size={20} /></span><span className="font-display text-3xl font-bold text-line">0{n + 1}</span></div>
-        <h3 className="mt-5 font-semibold text-lg">{t}</h3><p className="mt-2 text-sm text-muted">{d}</p></div>)}</div></section>
-    <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-20 sm:pb-24 grid gap-10 md:grid-cols-2 md:gap-12 items-center"><div data-reveal><p className={eyebrow}>Clarity</p><h2 className="mt-2 text-3xl sm:text-4xl font-bold">One clear journey</h2><p className="mt-4 text-muted">No carrier jargon. Every update is translated into plain language, and the raw carrier wording stays one click away under “View carrier details”.</p></div>
-      <div data-reveal className="rounded-3xl border border-line bg-card/80 p-6 sm:p-8"><div className="text-xs uppercase tracking-widest text-muted mb-6">Sample timeline (illustrative)</div><Timeline events={demo} /></div></section>
-    <section className="mx-auto max-w-6xl px-4 sm:px-6 pb-20"><div data-reveal className="contours relative overflow-hidden rounded-[2rem] bg-[#2A1B8D] px-6 py-12 text-white sm:px-12 sm:py-16">
-      <div className="relative max-w-xl"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#FFC107]">For online sellers</p><h2 className="mt-3 text-3xl sm:text-4xl font-bold">Ship smarter. Grow faster.</h2>
-        <p className="mt-4 text-white/75">Orders, NDRs, COD checks and branded tracking pages for your customers, all in one seller workspace.</p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/seller/login" className="inline-flex h-12 items-center justify-center rounded-xl bg-[#FF7A00] px-6 text-sm font-semibold text-white transition hover:brightness-105">Create free seller account</Link>
-          <Link href="/pricing" className="inline-flex h-12 items-center justify-center rounded-xl border border-white/30 px-6 text-sm font-semibold text-white transition hover:bg-white/10">See pricing</Link></div></div>
-      <div aria-hidden className="absolute -right-10 -bottom-6 hidden w-[46%] md:block"><Horizon tone="dark" className="h-56 w-full" /></div></div></section>
+    <section className="px-2 pt-2 sm:px-4"><div className="relative overflow-hidden rounded-[2rem] bg-sun text-ink">
+      <Horizon className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full opacity-90 sm:h-44" />
+      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-32 pt-10 sm:px-8 sm:pb-40 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+        <div className="hero-in"><h1 className="text-balance text-[2.6rem] font-bold leading-[1.04] sm:text-6xl xl:text-[4.25rem]">All your couriers, <span className="whitespace-nowrap">side by side.</span></h1>
+          <p className="mt-6 max-w-xl text-lg text-ink/85">Delhivery, Xpressbees and Ekart on one screen. Add money to your wallet, pick a price, and we book the parcel and arrange the pickup.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/seller/login?new=1" className={start}>Start free<ArrowRight size={18} /></Link><Link href="/pricing" className="inline-flex h-14 items-center justify-center rounded-2xl border-2 border-ink/80 px-7 font-semibold transition-colors hover:bg-ink hover:text-white">See pricing</Link></div></div>
+        <div className="hero-in hero-in-2"><CompareDemo /></div></div></div>
+      <div className="relative z-10 mx-auto -mt-16 max-w-4xl px-3 sm:-mt-20"><h2 className="sr-only">Track a parcel</h2><TrackForm /></div></section>
+
+    <section aria-label="Couriers we can look up" className="mt-12 overflow-hidden py-6">
+      <div className="marquee flex font-display text-2xl font-bold text-fg/75 sm:text-3xl">{[...couriers, ...couriers].map((c, i) => <span key={i} aria-hidden={i >= couriers.length || undefined} className="flex items-center gap-10 whitespace-nowrap pr-10">{c}<i className="h-2.5 w-2.5 rounded-full bg-accent" /></span>)}</div></section>
+
+    <section className="px-2 pt-16 sm:px-4 sm:pt-24"><div className="mx-auto max-w-7xl px-3 sm:px-4"><h2 data-reveal className="max-w-3xl text-balance text-4xl font-bold sm:text-5xl">From a new order to money in the bank.</h2></div>
+      <div data-stack className="mx-auto mt-10 max-w-7xl space-y-4 sm:mt-14">{PANELS.map(({ t, d, plan, cls, soft, Scene }) =>
+        <article key={t} className="stack-panel lg:sticky lg:top-24"><div data-stack-in className={`grid items-center gap-10 rounded-[2rem] px-5 py-10 sm:px-10 sm:py-14 lg:min-h-[34rem] lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:px-16 ${cls}`}>
+          <div><h3 className="text-balance text-3xl font-bold sm:text-4xl xl:text-5xl">{t}</h3><p className={`mt-5 max-w-md text-lg ${soft}`}>{d}</p>{SUBSCRIPTIONS && <p className="mt-6 text-sm font-semibold">{plan}</p>}</div>
+          <div><Scene /></div></div></article>)}</div></section>
+
+    <section className="mx-auto max-w-7xl px-5 pt-24 sm:px-8 sm:pt-32"><div className="grid items-end gap-6 md:grid-cols-[1.3fr_1fr]"><h2 data-reveal className="text-balance text-4xl font-bold sm:text-5xl">Watch one order go all the way.</h2><p data-reveal className="text-lg text-muted">Fourteen seconds, from the order arriving to the doorbell.</p></div>
+      <div data-grow className="mt-10"><Film /></div></section>
+
+    <section className="mx-auto grid max-w-7xl gap-12 px-5 pt-24 sm:px-8 sm:pt-32 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+      <div className="lg:sticky lg:top-32 lg:self-start"><h2 className="text-balance text-4xl font-bold sm:text-5xl">Three steps to your first booking.</h2><p className="mt-5 max-w-md text-lg text-muted">Start with ₹500. You only pay for the parcels you send.</p></div>
+      <ol className="relative space-y-16 pl-16 sm:pl-24 lg:space-y-28 lg:pb-10"><span aria-hidden className="absolute bottom-0 left-5 top-2 w-1 rounded-full bg-line sm:left-7"><span data-draw className="absolute inset-0 origin-top rounded-full bg-accent" /><span data-rider className="absolute -left-[18px] top-0 grid h-10 w-10 place-items-center rounded-full bg-accent text-ink shadow-[0_10px_20px_-8px_rgb(11_15_74/.5)]"><Truck size={20} /></span></span>
+        {STEPS.map(([t, d]) => <li key={t}><h3 className="text-2xl font-bold sm:text-3xl">{t}</h3><p className="mt-3 max-w-md text-lg text-muted">{d}</p></li>)}</ol></section>
+
+    <section className="mx-auto grid max-w-7xl gap-8 px-5 pt-24 sm:px-8 sm:pt-32 lg:grid-cols-[1fr_1.2fr] lg:gap-20"><h2 className="text-balance text-4xl font-bold sm:text-5xl">Fair questions.</h2>
+      <div className="divide-y divide-line border-y border-line">{FAQ.map(([q, a]) => <details key={q} className="faq group"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-6 text-lg font-semibold">{q}<span aria-hidden className="relative h-4 w-4 shrink-0 before:absolute before:inset-x-0 before:top-[7px] before:h-0.5 before:bg-accent after:absolute after:inset-y-0 after:left-[7px] after:w-0.5 after:bg-accent after:transition-transform group-open:after:scale-y-0" /></summary><p className="max-w-xl pb-6 text-muted">{a}</p></details>)}</div></section>
+
+    <section className="px-2 pb-4 pt-24 sm:px-4 sm:pt-32"><div className="relative mx-auto overflow-hidden rounded-[2rem] bg-route text-white"><Horizon tone="dark" className="pointer-events-none absolute inset-x-0 bottom-0 h-48 w-full sm:h-72" />
+      <div className="relative mx-auto max-w-3xl px-5 pb-60 pt-16 text-center sm:pb-80 sm:pt-24"><h2 className="text-balance text-4xl font-bold sm:text-6xl">Your next parcel could cost less.</h2><p className="mx-auto mt-5 max-w-xl text-lg text-white/85">Open a free workspace, check the prices for your next parcel, and book when you like one.</p>
+        <Link href="/seller/login?new=1" className="mt-8 inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-sun px-7 font-semibold text-ink transition-colors hover:bg-white">Start free<ArrowRight size={18} /></Link></div></div></section>
   </>);
 }

@@ -1,0 +1,26 @@
+"use client";
+import { Notice } from "@/components/ui";
+import { postJson } from "@/lib/post-json";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Lock } from "lucide-react";
+import { fmtDateTime } from "@/lib/format";
+import { KINDS, stateName, type Kyc } from "@/lib/seller/kyc-rules";
+type Row = Kyc & { merchantId: string; status: string; version: string; reason: string | null; by: string | null; at: string; email: string; suspended: boolean; bank: string | null; others: string[] };
+const card = "rounded-2xl border border-line bg-card p-5"; const TONE: Record<string, string> = { PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400", APPROVED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400" }; const WORD: Record<string, string> = { PENDING: "Waiting for you", APPROVED: "Approved", REJECTED: "Sent back" };
+export default function KycAdmin({ rows }: { rows: Row[] }) {
+  const r = useRouter(); const [pw, setPw] = useState(""), [busy, setBusy] = useState(""), [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null), [why, setWhy] = useState<Record<string, string>>({}); const wait = rows.filter(x => x.status === "PENDING"), done = rows.filter(x => x.status !== "PENDING");
+  const send = async (x: Row, approve: boolean) => { if (!pw) return setMsg({ ok: false, t: "Enter your password first." }); setBusy(x.merchantId); setMsg(null); try { const j = await postJson("/api/control/kyc", { current: pw, merchantId: x.merchantId, version: x.version, approve, reason: why[x.merchantId] ?? "" }); setMsg(j.success ? { ok: true, t: `${x.email} ${approve ? "approved" : "sent back"}. They get an email.` } : { ok: false, t: j.error?.message ?? "Failed." }); if (j.success) r.refresh(); } finally { setBusy(""); } };
+  const item = (x: Row) => <li key={x.merchantId} className={card}><div className="flex flex-wrap items-start justify-between gap-3"><div><b className="text-lg">{x.legalName}</b><p className="text-sm text-muted">{x.email} · {KINDS[x.kind]} · {fmtDateTime(x.at)}{x.suspended ? " · suspended" : ""}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${TONE[x.status]}`}>{WORD[x.status]}</span></div>
+    <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">{([["PAN", x.pan], ["GST number", x.gstin ?? "None"], ["Address", `${x.address}, ${x.city}, ${stateName(x.state)} ${x.pincode}`], ["Bank account name", x.bank ?? "Not added yet"]] as const).map(([l, v]) => <div key={l} className="flex gap-3"><dt className="w-36 shrink-0 text-muted">{l}</dt><dd className="min-w-0 break-words font-medium">{v}</dd></div>)}</dl>
+    {x.others.length > 0 && <p className="mt-3 rounded-xl border border-red-500/40 px-4 py-2.5 text-sm text-red-600 dark:text-red-400">The same PAN is used by: {x.others.join(", ")}</p>}{x.reason && <p className="mt-3 text-sm">You asked them to fix: {x.reason}</p>}
+    <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">{([["pan", "PAN photo"], ["proof", "GST or address proof"]] as const).map(([d, l]) => <a key={d} href={`/api/control/kyc?id=${x.merchantId}&doc=${d}`} target="_blank" rel="noopener noreferrer" className="btn-outline h-11 rounded-xl px-4">{l}</a>)}</div>
+    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">{x.status !== "APPROVED" && <button disabled={!!busy} onClick={() => send(x, true)} className="btn-primary h-11 rounded-xl">{busy === x.merchantId ? "Saving…" : "Approve"}</button>}<input className="h-11 min-w-52 flex-1 px-3 text-sm" maxLength={200} aria-label={`What ${x.legalName} must fix`} placeholder="What must they fix?" value={why[x.merchantId] ?? ""} onChange={e => setWhy({ ...why, [x.merchantId]: e.target.value })} /><button disabled={!!busy || (why[x.merchantId]?.trim().length ?? 0) < 5} onClick={() => send(x, false)} className="btn-outline h-11 rounded-xl px-4">{x.status === "APPROVED" ? "Take back approval" : "Send back"}</button></div></li>;
+  return (<div className="space-y-6">
+    <div className={card}><label className="block max-w-sm text-sm font-medium"><span className="flex items-center gap-2"><Lock size={15} />Your password (needed to approve or send back)</span><input type="password" autoComplete="current-password" className="mt-1 h-11 w-full px-3" value={pw} onChange={e => setPw(e.target.value)} /></label></div>
+    <div className={`${card} text-sm`}><h2 className="font-semibold">Check these before you approve</h2><ul className="mt-2 list-disc space-y-1 pl-5 text-muted"><li>The name and number match the PAN photo.</li><li>The GST number is active, with the same name: <a className="text-brand underline" href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noopener noreferrer">search on the GST website</a>.</li><li>The bank account name is the same person or business.</li></ul></div>
+    <Notice msg={msg} />
+    {!wait.length ? <p className="rounded-2xl border border-dashed border-line p-10 text-center text-sm text-muted">No seller is waiting.</p> : <ul className="space-y-4">{wait.map(item)}</ul>}
+    {done.length > 0 && <details><summary className="cursor-pointer font-semibold">Already decided ({done.length})</summary><ul className="mt-4 space-y-4">{done.map(item)}</ul></details>}
+  </div>);
+}
