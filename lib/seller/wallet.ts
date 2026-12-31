@@ -4,8 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 // The only place that changes a wallet. Every change is one transaction: the balance and a ledger row with a unique `ref`, so a repeated
 // payment, booking or refund is refused by the database instead of counting twice.
-// Razorpay test keys move pretend money: it lives in its own column and can never pay for a real parcel.
-export const testMode = () => !/^rzp_live_/.test(process.env.RAZORPAY_KEY_ID ?? "");
+// PayU's test system moves pretend money: it lives in its own column and can never pay for a real parcel. Real money needs PAYU_MODE=live.
+export const testMode = () => process.env.PAYU_MODE !== "live";
 export type TxnKind = "RECHARGE" | "SHIPMENT" | "REFUND" | "RTO" | "WEIGHT" | "ADJUST";
 export type PostResult = { ok: true; id: string; balancePaise: number } | { ok: false; why: "low" | "duplicate" };
 type PostOpts = { orderId?: string; note?: string; force?: boolean };

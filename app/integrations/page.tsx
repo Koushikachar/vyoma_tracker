@@ -7,7 +7,7 @@ const G = [
   [Truck, "Courier actions", [["Book, label and cancel", "B2C: Delhivery, Xpressbees and Ekart. B2B: Delhivery and Ekart. Paid from your wallet"], ["Delhivery re-attempt / address change", "For Delhivery B2C parcels booked here"], ["Other couriers", "Not available yet. Contact us and we arrange it"]]],
   [MessageCircle, "Messaging", [["WhatsApp Business Platform", "Needs a Meta account, number and approved templates"], ["Email (SMTP)", "Used for account and password emails"]]],
   [Store, "Stores", [["WooCommerce", "Read-only API keys from the store"], ["Shopify", "A read-only app you create in your own store"]]],
-  [CreditCard, "Payments", [["Razorpay", "Needs Razorpay account and webhook set-up"]]],
+  [CreditCard, "Payments", [["PayU", "Wallet top-ups with UPI, cards and net banking"]]],
 ] as const;
 const soon = (s: string) => /planned|not available/i.test(s);
 export default function Integrations() {

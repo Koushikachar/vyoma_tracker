@@ -38,7 +38,7 @@ async function send(s: Shipper, x: ToBook, place: Parameters<Shipper["book"]>[1]
 }
 export async function bookParcel(m: Seller, d: BookInput) {
   const { from, load } = await prepare(m.id, d), cargo = !!d.boxes;
-  if (testMode()) throw new ShipError("Wallet top-ups are still in Razorpay test mode, so real parcels cannot be booked yet.", 503); // pretend money must never buy a real shipment
+  if (testMode()) throw new ShipError("Payments are still in PayU test mode, so real parcels cannot be booked yet.", 503); // pretend money must never buy a real shipment
   if (!(await kycApproved(m.id))) throw new ShipError("We need to approve your business details before you can book. Open Business details in the menu.", 403, { kyc: true }); // the parcel goes out on our courier account, and COD money comes to us first
   if (d.orderNo.startsWith(DEMO_PREFIX)) throw new ShipError("Demo orders cannot be booked with a real courier."); const bad = ewayProblem(d) ?? courierProblem(d.carrier, d); if (bad) throw new ShipError(bad);
   const s = shipperFor(await platformShippers(), d.carrier, cargo); if (!s) throw new ShipError("This courier is not available right now.");

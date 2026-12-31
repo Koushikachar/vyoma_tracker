@@ -35,4 +35,4 @@ Locked out because of a wrong key? Remove both keys from the hosting settings an
 ```
 CLOUDFLARE_ORIGIN_SECRET=<the same long random text>
 ```
-6. Do not cache `/api/*`, `/seller*` or `/control*`. Do not put bot challenges on `/api/webhooks/*`, `/api/v1/*` or `/api/cron/*`: Razorpay, couriers and your sellers' systems call these, and they are not browsers.
+6. Do not cache `/api/*`, `/seller*` or `/control*`. Do not put bot challenges on `/api/webhooks/*`, `/api/v1/*` or `/api/cron/*`: PayU, couriers and your sellers' systems call these, and they are not browsers.

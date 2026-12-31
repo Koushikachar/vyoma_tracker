@@ -9,7 +9,7 @@ export function middleware(req: NextRequest) {
     "style-src 'self' 'unsafe-inline'", // inline style attributes from animation libs; scripts stay nonce-only
     "img-src 'self' data: blob:", "font-src 'self'",
     `connect-src 'self' https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://challenges.cloudflare.com${dev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
-    "frame-src https://challenges.cloudflare.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", ...(dev ? [] : ["upgrade-insecure-requests"])].join("; ");
+    "frame-src https://challenges.cloudflare.com", "object-src 'none'", "base-uri 'self'", "form-action 'self' https://secure.payu.in https://test.payu.in", "frame-ancestors 'none'", ...(dev ? [] : ["upgrade-insecure-requests"])].join("; ");
   const name = process.env.CSP_REPORT_ONLY === "1" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
   const h = new Headers(req.headers); h.set("x-nonce", nonce); h.set(name, csp); h.set("x-pathname", p); // layouts can't see the path otherwise
   const res = NextResponse.next({ request: { headers: h } }); res.headers.set(name, csp);

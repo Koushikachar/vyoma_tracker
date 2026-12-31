@@ -235,6 +235,7 @@ model Merchant {
   codPayouts   CodPayout[]
   kyc          SellerKyc?
   invoices     Invoice[]
+  payuTxns     PayuTxn[]
 }
 
 model MerchantSession {
@@ -610,5 +611,21 @@ model Invoice {
   txns         WalletTxn[]
   @@unique([kind, fy, seq])
   @@index([againstId])
+  @@index([merchantId, createdAt(sort: Desc)])
+}
+
+// A payment started with PayU. Money is added only after PayU itself confirms it (lib/seller/billing.ts).
+model PayuTxn {
+  txnid       String    @id
+  merchantId  String
+  kind        String    // WALLET | PLAN
+  plan        String?
+  interval    String?
+  amountPaise Int
+  test        Boolean   // made with PayU's test account: only ever pretend money
+  status      String    @default("PENDING") // PENDING | PAID | FAILED
+  createdAt   DateTime  @default(now())
+  paidAt      DateTime?
+  merchant    Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   @@index([merchantId, createdAt(sort: Desc)])
 }

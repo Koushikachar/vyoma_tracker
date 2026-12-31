@@ -43,7 +43,7 @@ Run `npm install` (it runs `prisma generate` automatically) or `npx prisma gener
 Monthly plans are switched off: sellers pay per parcel only. Set `NEXT_PUBLIC_SUBSCRIPTIONS=true` and rebuild to sell them again.
 
 - **Monthly and yearly plans.** A year costs 10 x the monthly price and lasts 365 days. Admins set only the monthly price (Control > Plans). Both the Pricing page and the seller Plan & billing tab have a Monthly / Yearly switch.
-- **Plan activates right after payment.** Razorpay sends the buyer back to `/seller?paid=1&razorpay_*`; the signature is verified and the link is re-checked with Razorpay, so the plan is active on that very page load. The webhook (`/api/webhooks/razorpay`) and the "I have paid, check my payment" button use the same idempotent routine (`lib/seller/billing.ts`), so nothing is ever granted twice.
+- **Payments go through PayU.** Set `PAYU_KEY`, `PAYU_SALT` and `PAYU_MODE=live`, and add `<site>/api/webhooks/payu` as the payment webhook in the PayU dashboard. Money is added only after PayU's verify service confirms the payment.
 - **Demo data.** Orders tab > "Load demo data" adds 12 `DEMO-` orders (all statuses, NDR cases, high-risk COD) using the built-in test carrier; "Remove demo data" deletes only `DEMO-` orders. `public/sample-orders.csv` is a ready file to try "Import CSV".
 - **CSV.** Import accepts comma / semicolon / tab, Excel BOM, more header names, and files over 500 rows (sent in parts). Export includes carrier, status, risk and date and opens correctly in Excel.
 - **Admin sellers page.** Plan / suspend / delete / verify / reset 2-step are admin-only (server checks the admin role on every request) and ask for the admin password in a pop-up.

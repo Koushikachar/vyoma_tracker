@@ -28,7 +28,7 @@ Legend: ✅ built (code complete) · 🟡 partly built · 🔌 built but needs o
 | Email verification, password reset | ✅ | Over your existing SMTP. |
 | Seller MFA | 🟡 | Authenticator-app codes and one-time recovery codes for owners and teammates, with admin and owner reset. The setup key is typed in (no QR code image). |
 | Admin console | ✅ | Plus Sellers page. Includes Sellers, Plans (editable prices and limits) and Jobs pages. Missing: import-error review, support tickets. |
-| Plans and Razorpay billing | 🔌 | Missing: invoices, failed-payment handling, downgrade/cancel, usage metering. |
+| Plans and PayU billing | 🔌 | Missing: invoices, failed-payment handling, downgrade/cancel, usage metering. |
 | Server-side plan limits | 🟡 | Order cap, branding, links, logo are enforced. Analytics, COD, weight, action list are display-locked only (client-side tools). |
 | Public pages | ✅ | Home, features, pricing, integrations, about, contact, track, privacy, terms, cookies. Legal pages need review by a lawyer. |
 | Background jobs | 🟡 | Job table, retry with backoff, cron worker, optional automatic tracking refresh, admin Jobs page with retry/cancel. No dedicated queue service. |
