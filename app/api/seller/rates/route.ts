@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getMerchant } from "@/lib/seller/auth";
+import { rulesListSchema } from "@/lib/seller/courier-rules";
 import { audit } from "@/lib/seller/audit";
 import { canDo } from "@/lib/seller/roles";
 import { rateLimit } from "@/lib/tracking/rate-limit";
@@ -10,7 +11,7 @@ import { platformShippers, sellerQuotes, takes } from "@/lib/seller/couriers";
 const n = (max: number, min = 0) => z.number().finite().min(min).max(max);
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("rate-save"), courier: z.string().trim().min(2).max(40), baseRate: n(100000), baseKg: n(1000, 0.01), extraRate: n(100000), extraKg: n(1000, 0.01), codFee: n(100000), codPercent: n(100), etaDays: z.number().int().min(1).max(60), maxKg: n(100000, 0.01).nullable(), codAllowed: z.boolean(), pincodePrefixes: z.array(z.string().regex(/^\d{1,6}$/)).max(200) }),
-  z.object({ action: z.literal("rate-delete"), id: z.string().min(5).max(40) }),
+  z.object({ action: z.literal("rate-delete"), id: z.string().min(5).max(40) }), z.object({ action: z.literal("courier-rules"), rules: rulesListSchema }),
   z.object({ action: z.literal("live"), weightKg: n(1000, 0.01), pincode: z.string().regex(/^[1-9]\d{5}$/), cod: z.boolean(), amount: n(10_000_000) }),
 ]);
 const fail = (message: string, status = 400) => NextResponse.json({ success: false, error: { message } }, { status });
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
     const quotes = await sellerQuotes(all, s);
     return NextResponse.json({ success: true, origin: pickup.pincode, quotes });
   }
+  if (d.action === "courier-rules") { await prisma.merchant.update({ where: { id: m.id }, data: { courierRules: d.rules } }); await audit(m.id, "rates.rules", "merchant", m.id, `${d.rules.length} rules`); return NextResponse.json({ success: true }); }
   if (d.action === "rate-delete") { await prisma.rateCard.deleteMany({ where: { id: d.id, merchantId: m.id } }); await audit(m.id, "rates.delete", "rateCard", d.id); return NextResponse.json({ success: true }); }
   if (!(await prisma.rateCard.findUnique({ where: { merchantId_courier: { merchantId: m.id, courier: d.courier } } })) && (await prisma.rateCard.count({ where: { merchantId: m.id } })) >= 30) return fail("You can save up to 30 couriers.");
   const { action, ...data } = d; await prisma.rateCard.upsert({ where: { merchantId_courier: { merchantId: m.id, courier: d.courier } }, create: { merchantId: m.id, ...data }, update: data });

@@ -20,4 +20,4 @@ export async function authenticate(req: NextRequest): Promise<{ ctx: Ctx } | { r
   return { ctx: { merchantId: row.merchantId, plan, rid } };
 }
 // What the API returns for an order. Deliberately leaves out the customer's name, phone and address.
-export const view = (o: any, site: string) => ({ order_no: o.orderNo, status: o.status, awb: o.awb, carrier: o.carrierName ?? o.carrierCode, payment_type: o.paymentType, amount: Number(o.amount), risk_level: o.riskLevel, cod_verification: o.codStatus, created_at: o.createdAt.toISOString(), tracking_url: o.trackToken ? `${site}/t/${o.trackToken}` : null });
+export const view = (o: any, site: string) => ({ order_no: o.orderNo, status: o.status, tracking_id: o.trackId ?? null, awb: o.awb, carrier: o.carrierName ?? o.carrierCode, payment_type: o.paymentType, amount: Number(o.amount), risk_level: o.riskLevel, cod_verification: o.codStatus, created_at: o.createdAt.toISOString(), tracking_url: o.trackToken ? `${site}/t/${o.trackToken}` : null });

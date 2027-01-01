@@ -4,6 +4,9 @@ export const COURIERS = { delhivery: "Delhivery", xpressbees: "Xpressbees", ekar
 export type CourierCode = keyof typeof COURIERS; export const COURIER_CODES = Object.keys(COURIERS) as [CourierCode, ...CourierCode[]];
 export const BOOKING = "booking"; // carrierCode while a booking is running or unconfirmed: it blocks a second, paid booking of the same order
 export const DEMO_PREFIX = "DEMO-";
+// Our own tracking number: VR + 10 characters without I, L, O or U, so it is easy to read out on the phone. About 50 bits: it cannot be guessed.
+const ABC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; export const TRACK_ID = /^VR[0-9A-HJKMNP-TV-Z]{10}$/;
+export const newTrackId = () => "VR" + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ABC[b & 31]).join("");
 export const EWAY_ABOVE = 50_000, PARCEL_MAX_KG = 100, BOXES_MAX = 999, EKART_COD_MAX = 49_999, TOPUP_MIN = 500, TOPUP_MAX = 50_000, BULK_MAX = 50;
 const rs = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const phone10 = (p?: string | null) => { const d = (p ?? "").replace(/\D/g, "").slice(-10); return /^[6-9]\d{9}$/.test(d) ? d : null; };

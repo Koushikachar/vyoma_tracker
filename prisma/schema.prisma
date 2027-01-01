@@ -208,6 +208,7 @@ model Merchant {
   weightDivisor Float @default(5000)   // your courier contract values, saved with your weight disputes
   weightSlab    Float @default(0.5)
   weightTolerance Float @default(0.1)
+  courierRules  Json?  // the seller's courier rules, checked by lib/seller/courier-rules.ts
   suspendedAt  DateTime? // set by an admin; the seller cannot sign in or use the workspace
   createdAt    DateTime          @default(now())
   sessions     MerchantSession[]
@@ -278,6 +279,7 @@ model Order {
   lastRefreshedAt DateTime?
   lastEvent    String?  // last status message event, so the same one is never sent twice
   viaWallet    Boolean  @default(false) // booked on the platform's courier account and paid from the wallet
+  trackId      String?  @unique // our own tracking number (VR + 10 characters), kept if the parcel is rebooked with another courier
   bookJob      String?  // a courier booking that is still running (Delhivery B2B)
   labelUrl     String?  // for couriers that give the label link only once, with the booking
   bookTries    Int      @default(0) // couriers refuse a repeated order number, so each try gets its own suffix

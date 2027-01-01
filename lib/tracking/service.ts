@@ -7,6 +7,8 @@ import { getSettings, Settings } from "../settings";
 import { loadCached } from "./persist";
 import { sellerLogins, SellerLogin } from "./seller-logins";
 import { TrackingError, CarrierAdapter, NormalizedShipment } from "../carriers/types";
+import { prisma } from "../db/prisma";
+import { TRACK_ID } from "../seller/ship-rules";
 
 export const trackingIdSchema = z.string().trim().regex(/^[A-Za-z0-9-]{6,40}$/);
 export const hashId = (id: string) => createHash("sha256").update(id).digest("hex").slice(0, 16);
@@ -30,9 +32,14 @@ async function run(adapter: CarrierAdapter, id: string, confidence: number, cfg:
   }
 }
 
-export async function track(rawId: string, carrierCode?: string, opts: { refresh?: boolean; merchantId?: string } = {}) { // merchantId = the seller whose order this is
+export async function track(rawId: string, carrierCode?: string, opts: { refresh?: boolean; merchantId?: string } = {}): Promise<Awaited<ReturnType<typeof run>>> { // merchantId = the seller whose order this is
   const parsed = trackingIdSchema.safeParse(rawId); if (!parsed.success) throw new TrackingError("INVALID_TRACKING_ID", 400);
-  const id = parsed.data; await loadCredentials(); const cfg = await getSettings();
+  const id = parsed.data;
+  if (TRACK_ID.test(id)) { // our own number: look up the courier and its number behind it
+    const o = await prisma.order.findUnique({ where: { trackId: id }, select: { awb: true, carrierCode: true, merchantId: true } }); if (!o?.awb) throw new TrackingError("SHIPMENT_NOT_FOUND", 404);
+    const r = await track(o.awb, o.carrierCode ?? undefined, { ...opts, merchantId: o.merchantId }); return { ...r, shipment: { ...r.shipment, trackingId: id } };
+  }
+  await loadCredentials(); const cfg = await getSettings();
   if (cfg.maintenanceMode) throw new TrackingError("PROVIDER_UNAVAILABLE", 503, "maintenance");
   let cands: { a: CarrierAdapter; confidence: number; cred?: SellerLogin["cred"] }[] = []; let none: TrackingError | undefined;
   if (carrierCode) { // the carrier's own connection first; Ship24 covers carriers without one and shipments that are not on our account
