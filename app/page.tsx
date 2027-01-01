@@ -23,7 +23,7 @@ export default function Home() {
       <Horizon className="pointer-events-none absolute inset-x-0 bottom-0 h-32 w-full opacity-90 sm:h-44" />
       <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 pb-32 pt-10 sm:px-8 sm:pb-40 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <div className="hero-in"><h1 className="text-balance text-[2.6rem] font-bold leading-[1.04] sm:text-6xl xl:text-[4.25rem]">All your couriers, <span className="whitespace-nowrap">side by side.</span></h1>
-          <p className="mt-6 max-w-xl text-lg text-ink/85">Delhivery, Xpressbees and Ekart on one screen. Add money to your wallet, pick a price, and we book the parcel and arrange the pickup.</p>
+          <p className="mt-6 max-w-xl text-lg text-ink/85">Delhivery, Xpressbees, Ekart and Shadowfax on one screen. Add money to your wallet, pick a price, and we book the parcel and arrange the pickup.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/seller/login?new=1" className={start}>Start free<ArrowRight size={18} /></Link><Link href="/pricing" className="inline-flex h-14 items-center justify-center rounded-2xl border-2 border-ink/80 px-7 font-semibold transition-colors hover:bg-ink hover:text-white">See pricing</Link></div></div>
         <div className="hero-in hero-in-2"><CompareDemo /></div></div></div>
       <div className="relative z-10 mx-auto -mt-16 max-w-4xl px-3 sm:-mt-20"><h2 className="sr-only">Track a parcel</h2><TrackForm /></div></section>

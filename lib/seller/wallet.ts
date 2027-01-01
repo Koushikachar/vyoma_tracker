@@ -37,6 +37,7 @@ export async function releaseOrder(order: { id: string; merchantId: string; viaW
 // Profit rules, set by the admin. A season (dates in India) replaces the percentages while it runs.
 const pct = z.number().min(0).max(200);
 export const rulesSchema = z.object({ percent: pct.default(15), fixed: z.number().min(0).max(1000).default(0), couriers: z.partialRecord(z.enum(COURIER_CODES), pct.nullable()).default({}),
+  shadowfaxCod: z.object({ min: z.number().min(0).max(1000), percent: z.number().min(0).max(10) }).nullable().default(null), // what Shadowfax charges us for COD (its price call leaves it out); null = no COD with Shadowfax
   seasons: z.array(z.object({ name: z.string().trim().min(1).max(40), from: z.string().regex(/^\d{4}-\d\d-\d\d$/), to: z.string().regex(/^\d{4}-\d\d-\d\d$/), percent: pct }).refine(s => s.from <= s.to, "The season ends before it starts")).max(20).default([]) });
 export type Rules = z.infer<typeof rulesSchema>;
 export const DEFAULT_RULES = rulesSchema.parse({});

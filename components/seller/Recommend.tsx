@@ -23,7 +23,7 @@ export default function Recommend({ rates, orders, canEdit }: { rates: Rate[]; o
   const pick = (no: string) => { const o = orders.find(x => x.orderNo === no); setC({ ...c, order: no, ...(o ? { pincode: o.pincode ?? "", cod: o.paymentType === "COD", amount: String(o.amount) } : {}) }); };
   const n = (v: string) => Number(v); const valid = f.courier.trim().length >= 2 && f.baseRate !== "" && f.etaDays !== "";
   return (<section className="space-y-5" aria-label="Courier choice">
-    <p className="text-sm text-muted">Compare our <b>live prices</b> for Delhivery, Xpressbees and Ekart, plus any contract rates you enter below. Nothing is guessed: you also see your real delivery rate with each courier once you have shipments with them. To book a parcel, use the Ship tab.</p>
+    <p className="text-sm text-muted">Compare our <b>live prices</b> for Delhivery, Xpressbees, Ekart and Shadowfax, plus any contract rates you enter below. Nothing is guessed: you also see your real delivery rate with each courier once you have shipments with them. To book a parcel, use the Ship tab.</p>
     <Notice msg={msg} />
     <div className={card}><h2 className="font-semibold">Compare for a parcel</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-5"><select aria-label="Pick an order" className={`field ${inp} col-span-2 lg:col-span-1`} value={c.order} onChange={e => pick(e.target.value)}><option value="">Pick an order…</option>{orders.filter(o => o.status === "NEW").slice(0, 100).map(o => <option key={o.orderNo} value={o.orderNo}>{o.orderNo}</option>)}</select>

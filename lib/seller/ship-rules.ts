@@ -14,7 +14,7 @@ export const needsEway = (amount: number) => amount > EWAY_ABOVE;
 export const ewayProblem = (p: Load) => !needsEway(p.amount) || (p.boxes && p.eway) ? null : p.boxes ? `Goods above ${rs(EWAY_ABOVE)} need an e-way bill. Enter its 12-digit number.` : `Orders above ${rs(EWAY_ABOVE)} need an e-way bill. Book them as B2B.`;
 // Why this one courier refuses it, or null.
 export function courierProblem(code: string, p: Load) {
-  if ((code === "xpressbees" || code === "shadowfax") && p.boxes) return `${COURIERS[code]} is for B2C parcels only.`; if (code === "shadowfax" && p.cod) return "Shadowfax is for prepaid parcels for now.";
+  if ((code === "xpressbees" || code === "shadowfax") && p.boxes) return `${COURIERS[code]} is for B2C parcels only.`;
   if (code === "ekart" && p.gst === undefined) return "Enter the GST % of this product. Ekart needs it."; if (code === "ekart" && p.cod && p.amount > EKART_COD_MAX) return `Ekart takes COD up to ${rs(EKART_COD_MAX)}.`; return null;
 }
 // Waiting to be shipped: new, not booked or being booked, not a sample, and not cancelled by the customer on WhatsApp.

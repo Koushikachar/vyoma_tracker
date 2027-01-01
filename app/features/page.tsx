@@ -8,7 +8,7 @@ const needs = (s: string) => SUBSCRIPTIONS ? s : s.replace(/^(Every|Growth|Scale
 const G: [string, string, string, [string, string, string][]][] = [
   ["ship", "Compare and book", "Every courier’s price, side by side.", [
     ["Live price comparison", "See each courier’s price for that exact parcel, with the best choice marked from price and your own delivery record.", "Every plan"],
-    ["Parcel booking", "Book Delhivery, Xpressbees or Ekart, pay from your wallet and print the label. Cancel before pickup and the money comes back.", "Every plan, paid from your wallet"],
+    ["Parcel booking", "Book Delhivery, Xpressbees, Ekart or Shadowfax, pay from your wallet and print the label. Cancel before pickup and the money comes back.", "Every plan, paid from your wallet"],
     ["B2B cargo", "Ship several boxes in different sizes with Delhivery B2B or Ekart, with the invoice and e-way bill.", "Every plan, paid from your wallet"],
     ["Automatic pickup", "The courier is asked to collect when you book.", "Every plan"]]],
   ["track", "Track every parcel", "One timeline, whatever the courier calls it.", [
