@@ -1,6 +1,6 @@
 import type { Parcel } from "@/lib/seller/parcel";
 // Every limit on a booking, once. The server enforces these; the screens read the same ones, so a seller hears "no" before pressing Book.
-export const COURIERS = { delhivery: "Delhivery", xpressbees: "Xpressbees", ekart: "Ekart" } as const; // the couriers we book with; a new one also needs a shipper in lib/seller/couriers.ts
+export const COURIERS = { delhivery: "Delhivery", xpressbees: "Xpressbees", ekart: "Ekart", shadowfax: "Shadowfax" } as const; // the couriers we book with; a new one also needs a shipper in lib/seller/couriers.ts
 export type CourierCode = keyof typeof COURIERS; export const COURIER_CODES = Object.keys(COURIERS) as [CourierCode, ...CourierCode[]];
 export const BOOKING = "booking"; // carrierCode while a booking is running or unconfirmed: it blocks a second, paid booking of the same order
 export const DEMO_PREFIX = "DEMO-";
@@ -14,7 +14,7 @@ export const needsEway = (amount: number) => amount > EWAY_ABOVE;
 export const ewayProblem = (p: Load) => !needsEway(p.amount) || (p.boxes && p.eway) ? null : p.boxes ? `Goods above ${rs(EWAY_ABOVE)} need an e-way bill. Enter its 12-digit number.` : `Orders above ${rs(EWAY_ABOVE)} need an e-way bill. Book them as B2B.`;
 // Why this one courier refuses it, or null.
 export function courierProblem(code: string, p: Load) {
-  if (code === "xpressbees" && p.boxes) return "Xpressbees is for B2C parcels only.";
+  if ((code === "xpressbees" || code === "shadowfax") && p.boxes) return `${COURIERS[code]} is for B2C parcels only.`; if (code === "shadowfax" && p.cod) return "Shadowfax is for prepaid parcels for now.";
   if (code === "ekart" && p.gst === undefined) return "Enter the GST % of this product. Ekart needs it."; if (code === "ekart" && p.cod && p.amount > EKART_COD_MAX) return `Ekart takes COD up to ${rs(EKART_COD_MAX)}.`; return null;
 }
 // Waiting to be shipped: new, not booked or being booked, not a sample, and not cancelled by the customer on WhatsApp.

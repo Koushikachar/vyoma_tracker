@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-const SITE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; export const HUMAN_CHECK = !!SITE;
+const KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim(), SITE = /^[0-3]x[A-Za-z0-9_-]{10,}$/.test(KEY ?? "") ? KEY : undefined; export const HUMAN_CHECK = !!SITE; // the same rule as lib/http/human.ts: example text is not a key
 type Turnstile = { render: (el: HTMLElement, o: object) => string; reset: (id: string) => void; remove: (id: string) => void }; const api = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
 let loading: Promise<void> | null = null;
 const load = () => loading ??= new Promise<void>((ok, no) => { if (api()) return ok(); const s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.onload = () => ok(); s.onerror = () => { loading = null; no(); }; document.head.append(s); });

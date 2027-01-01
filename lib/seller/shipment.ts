@@ -93,7 +93,7 @@ export async function cancelParcel(sellerId: string, id: string) {
   if (!now || (now !== "none" && now.meta.stale)) throw new ShipError("We could not check this parcel with the courier just now. Please try again in a few minutes.", 503);
   const gone = now !== "none" && /^(seller )?cancell?ed$/i.test(now.shipment.currentStatusRaw ?? "") && now.shipment.events.every(e => ["ORDER_CREATED", "EXCEPTION", "UNKNOWN"].includes(e.status)); // an earlier try reached the courier but was not saved here, and the parcel never moved
   if (now !== "none" && !gone && now.shipment.currentStatus !== "ORDER_CREATED") throw new ShipError("The courier already has this parcel, so it can no longer be cancelled.");
-  if (!gone && !(await s.cancel(o.awb))) throw new ShipError("The courier did not confirm the cancellation. It may already be picked up.", 502);
+  if (!gone && !(await s.cancel(o.awb))) throw new ShipError("The courier did not confirm the cancellation yet. Please try again in a few minutes. If it still fails, the parcel may already be picked up.", 502);
   if (!(await releaseOrder(o, { awb: o.awb, codPayoutId: null }, { carrierName: null, status: "NEW", shippedAt: null }, `Cancelled ${o.awb}`))) throw new ShipError("This order was just changed. Please reload.", 409);
   await audit(sellerId, "shipment.cancel", "order", o.id, `${o.carrierCode} ${o.awb}`); return { refunded: (o.chargePaise ?? 0) / 100 };
 }

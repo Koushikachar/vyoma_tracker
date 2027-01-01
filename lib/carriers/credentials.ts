@@ -11,6 +11,7 @@ const envTokenRaw = (code: string) => { const e = process.env; const pair = (x?:
     case "delhivery": return e.DELHIVERY_API_KEY;
     case "delhivery_b2b": return pair(e.DELHIVERY_B2B_USERNAME, e.DELHIVERY_B2B_PASSWORD); // env only: no admin-panel field yet
     case "xpressbees": return pair(e.XPRESSBEES_EMAIL, e.XPRESSBEES_PASSWORD);
+    case "shadowfax": return e.SHADOWFAX_API_TOKEN;
     case "ship24": return e.SHIP24_API_KEY;
     case "dhl": return e.DHL_API_KEY;
     case "fedex": return pair(e.FEDEX_API_KEY, e.FEDEX_API_SECRET);

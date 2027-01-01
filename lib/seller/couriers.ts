@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { getCred, loadCredentials } from "@/lib/carriers/credentials";
 import { isLrn } from "@/lib/carriers/delhivery/b2b";
 import { b2bLabels, bookDelhivery, bookDelhiveryB2b, bookEkart, bookXpressbees, cancelDelhivery, cancelDelhiveryB2b, cancelEkart, cancelXpressbees, checkB2bJob, delhiveryLabel, ekartLabel, reattemptDelhivery, registerB2bPickup, registerDelhiveryPickup, requestPickup, type Booked, type Parcel, type Pickup } from "@/lib/seller/booking";
+import { bookShadowfax, cancelShadowfax, shadowfaxLabel, shadowfaxQuotes } from "@/lib/seller/shadowfax";
 import { getCompany } from "@/lib/seller/invoice";
 import { delhiveryB2bQuotes, delhiveryQuotes, ekartQuotes, xpressbeesQuotes, type LiveQuote, type LiveShip } from "@/lib/seller/live-rates";
 import type { CourierCode } from "@/lib/seller/ship-rules";
@@ -23,13 +24,14 @@ const delhiveryB2b = (cred: string): Shipper => ({ id: "delhivery_b2b", name: "D
   registerPickup: from => registerB2bPickup(cred, from), requestPickup: (place, date, n) => requestPickup(true, cred, place, date, TIME, n), checkJob: job => checkB2bJob(cred, job) });
 const xpressbees = (email: string, password: string): Shipper => ({ id: "xpressbees", name: "Xpressbees", code: "xpressbees", parcels: true, cargo: false, quotes: s => xpressbeesQuotes(email, password, s), book: (p, from, service) => bookXpressbees(email, password, p, from, service), cancel: awb => cancelXpressbees(email, password, awb) });
 const ekart = (login: string, gstin: string): Shipper => ({ id: "ekart", name: "Ekart", code: "ekart", parcels: true, cargo: true, quotes: s => ekartQuotes(login, s), book: (p, from, service, sellerName) => bookEkart(login, gstin, sellerName, { ...p, gst: p.gst! }, from, service), cancel: awb => cancelEkart(login, awb), label: async awb => { const pdf = await ekartLabel(login, awb); return pdf ? { pdf } : null; } });
-export const ACCOUNTS = [["delhivery", "Delhivery parcels"], ["delhivery_b2b", "Delhivery B2B"], ["xpressbees", "Xpressbees"], ["ekart", "Ekart"]] as const; // for the admin's "is it set up" list
+const shadowfax = (token: string): Shipper => ({ id: "shadowfax", name: "Shadowfax", code: "shadowfax", parcels: true, cargo: false, quotes: s => shadowfaxQuotes(token, s), book: (p, from) => bookShadowfax(token, p, from), cancel: awb => cancelShadowfax(token, awb), label: async awb => url(await shadowfaxLabel(token, awb)) }); // pickup comes with the booking
+export const ACCOUNTS = [["delhivery", "Delhivery parcels"], ["delhivery_b2b", "Delhivery B2B"], ["xpressbees", "Xpressbees"], ["ekart", "Ekart"], ["shadowfax", "Shadowfax"]] as const; // for the admin's "is it set up" list
 // The couriers that are set up. The same logins run tracking: .env first, then the keys saved in the admin panel. Ekart also needs our GST number on its
 // shipping documents: EKART_GSTIN, or the company details saved by the admin.
 export async function platformShippers(): Promise<Shipper[]> {
-  await loadCredentials(); const dl = getCred("delhivery")?.token, b2b = getCred("delhivery_b2b")?.token, xb = getCred("xpressbees")?.token, ek = getCred("ekart")?.token, i = xb?.indexOf(":") ?? -1;
+  await loadCredentials(); const dl = getCred("delhivery")?.token, b2b = getCred("delhivery_b2b")?.token, xb = getCred("xpressbees")?.token, ek = getCred("ekart")?.token, sf = getCred("shadowfax")?.token, i = xb?.indexOf(":") ?? -1;
   const gstin = ek && ek.split(":").length >= 3 ? process.env.EKART_GSTIN?.trim().toUpperCase() || (await getCompany())?.gstin : undefined;
-  return [...(dl ? [delhivery(dl)] : []), ...(b2b ? [delhiveryB2b(b2b)] : []), ...(xb && i > 0 ? [xpressbees(xb.slice(0, i), xb.slice(i + 1))] : []), ...(ek && gstin ? [ekart(ek, gstin)] : [])];
+  return [...(dl ? [delhivery(dl)] : []), ...(b2b ? [delhiveryB2b(b2b)] : []), ...(xb && i > 0 ? [xpressbees(xb.slice(0, i), xb.slice(i + 1))] : []), ...(ek && gstin ? [ekart(ek, gstin)] : []), ...(sf ? [shadowfax(sf)] : [])];
 }
 export const takes = (s: Shipper, cargo: boolean) => (cargo ? s.cargo : s.parcels);
 export const shipperFor = (all: Shipper[], code: string, cargo: boolean) => all.find(s => s.code === code && takes(s, cargo));
