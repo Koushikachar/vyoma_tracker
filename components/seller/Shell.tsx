@@ -1,17 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, BarChart3, Bell, CreditCard, Home, LayoutGrid, Lock, LogOut, Moon, Package, PhoneCall, Plug, Plus, Scale, Scale3d, ScanSearch, Send, Sun, Users, Wallet, X } from "lucide-react";
+import { BadgeCheck, BarChart3, Bell, CreditCard, Home, LayoutGrid, LifeBuoy, Lock, LogOut, Moon, Package, PhoneCall, Plug, Plus, Scale, Scale3d, ScanSearch, Send, Sun, Undo2, Users, Wallet, X } from "lucide-react";
 import Logo from "@/components/Logo";
 import { SUBSCRIPTIONS } from "@/lib/seller/plans";
 import { setTheme } from "@/lib/theme";
 import type { View } from "@/components/seller/Intelligence";
 // The signed-in frame: side menu on desktop, bottom bar on phones, and the wallet always in sight.
 const GROUPS: [string, [View, string, typeof Home][]][] = [
-  ["", [["today", "Dashboard", Home], ["orders", "Orders", Package], ["ship", "Ship a parcel", Send], ["ndr", "Failed deliveries", PhoneCall]]],
+  ["", [["today", "Dashboard", Home], ["orders", "Orders", Package], ["ship", "Ship a parcel", Send], ["returns", "Returns", Undo2], ["ndr", "Failed deliveries", PhoneCall]]],
   ["Money", [["wallet", "Wallet and COD", Wallet], ["cod", "COD check", ScanSearch], ["weight", "Weight check", Scale]]],
   ["Insights", [["analytics", "Analytics", BarChart3], ["courier", "Courier choice", Scale3d]]],
-  ["Settings", [["team", "Team and pickup", Users], ["connections", "Store and API", Plug], ["kyc", "Business details", BadgeCheck], ...(SUBSCRIPTIONS ? [["plans", "Plan and billing", CreditCard] as [View, string, typeof Home]] : []), ["notifications", "Notifications", Bell]]],
+  ["Settings", [["team", "Team and pickup", Users], ["connections", "Store and API", Plug], ["kyc", "Business details", BadgeCheck], ...(SUBSCRIPTIONS ? [["plans", "Plan and billing", CreditCard] as [View, string, typeof Home]] : []), ["notifications", "Notifications", Bell], ["support", "Help and support", LifeBuoy]]],
 ];
 const PINNED: View[] = ["today", "orders", "ship", "wallet"]; export const TITLE = Object.fromEntries(GROUPS.flatMap(([, l]) => l.map(([v, t]) => [v, t]))) as Record<View, string>;
 export default function Shell({ view, go, locked, badge, balance, userName, email, signOut, children }: { view: View; go: (v: View) => void; locked: (v: string) => boolean; badge: number; balance: number; userName: string; email: string; signOut: () => void; children: React.ReactNode }) {

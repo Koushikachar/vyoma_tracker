@@ -14,6 +14,8 @@ import WeekBars from "@/components/admin/WeekBars";
 import DeliveryDonut from "@/components/admin/DeliveryDonut";
 import TrendsCard from "@/components/admin/TrendsCard";
 import { getTrends } from "@/lib/trends";
+import Business from "@/components/admin/Business";
+const LABEL: Record<string, string> = { today: "Today", "7d": "Last 7 days", "30d": "Last 30 days", "90d": "Last 90 days", all: "All time" };
 export const dynamic = "force-dynamic"; export const metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 const RANGES: Record<string, number | null> = { today: 1, "7d": 7, "30d": 30, "90d": 90, all: null };
 const DAY = 86400_000; const card = "rounded-3xl border border-line bg-card/80 backdrop-blur p-6";
@@ -37,12 +39,13 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const rate = l24 ? Math.round((f24 / l24) * 100) : 0; const hello = new Date().getUTCHours() < 12 ? "Good morning" : "Good day";
   const stats: [string, number, string, string, string][] = [["Shipments tracked", total, "", "shipments", "hero"], ["Lookups in 24h", l24, "", "tracking-lab", ""], ["Failure rate", rate, "%", "carrier-health", ""], ["Avg carrier response", Math.round(avg._avg.latencyMs ?? 0), " ms", "carrier-health", ""]];
   return (<div className="p-5 md:p-8 space-y-6 mx-auto w-full max-w-7xl">
-    <Reveal className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold">{hello}, {s.user.email.split("@")[0]}</h1><p className="text-muted mt-1">Everything Vyoma Route has tracked, and how healthy the carrier connections are.</p></div>
-      <div className="flex gap-2"><Link href={`/control/${route}/tracking-lab`} className="inline-flex items-center gap-2 rounded-full bg-[#FF7A00] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_#FF7A00] transition hover:brightness-105"><FlaskConical size={16} />Tracking Lab</Link>
-        <Link href={`/control/${route}/api-keys`} className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-5 py-2.5 text-sm font-semibold"><KeyRound size={16} />API keys</Link></div></Reveal>
+    <Reveal className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold">{hello}, {s.user.email.split("@")[0]}</h1><p className="text-muted mt-1">Bookings, money and work waiting, then tracking and courier health.</p></div>
+      <nav aria-label="Period" className="flex flex-wrap gap-1 rounded-full border border-line bg-card p-1">{Object.entries(LABEL).map(([k, l]) => <Link key={k} href={`?range=${k}`} aria-current={k === range ? "page" : undefined} className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${k === range ? "bg-brand text-white" : "text-muted hover:text-fg"}`}>{l}</Link>)}</nav></Reveal>
+    <Business route={route} since={since} label={LABEL[range]} tz={tz} />
+    <Reveal className="flex flex-wrap items-center justify-between gap-3 pt-4"><h2 className="text-xl font-bold">Tracking and couriers</h2><div className="flex gap-2"><Link href={`/control/${route}/tracking-lab`} className="inline-flex items-center gap-2 rounded-full bg-[#FF7A00] px-4 py-2 text-sm font-semibold text-white"><FlaskConical size={16} />Tracking Lab</Link><Link href={`/control/${route}/api-keys`} className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-4 py-2 text-sm font-semibold"><KeyRound size={16} />API keys</Link></div></Reveal>
     {alerts.length > 0 && <Reveal><div role="alert" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm flex items-start gap-3"><AlertTriangle size={18} className="text-amber-500 mt-0.5" />
       <div>{alerts.map(a => <div key={a.carrier}><b>{a.carrier}</b>: only {a.rate}% of recent lookups succeeded. Check <Link className="underline" href={`/control/${route}/carrier-health`}>Carrier Health</Link>.</div>)}</div></div></Reveal>}
-    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{stats.map(([l, v, suf, href, hero], i) => <Reveal key={l} i={i}><Link href={`/control/${route}/${href}`} className={`block rounded-3xl p-6 h-full transition hover:-translate-y-0.5 ${hero ? "admin-hero shadow-lg shadow-brand/30" : "border border-line bg-card/80"}`}>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{stats.map(([l, v, suf, href, hero], i) => <Reveal key={l} i={i}><Link href={`/control/${route}/${href}`} className={`block rounded-3xl p-6 h-full transition hover:-translate-y-0.5 ${hero ? "border border-brand/40 bg-brand/5" : "border border-line bg-card/80"}`}>
       <div className="flex justify-between text-sm opacity-80"><span>{l}</span><ArrowUpRight size={18} /></div><div className="mt-3 text-5xl font-bold"><CountUp to={v} suffix={suf} /></div></Link></Reveal>)}</div>
     <div className="grid lg:grid-cols-3 gap-4">
       <Reveal i={4} className={`${card} lg:col-span-2`}><h2 className="font-semibold">Lookup analytics</h2><p className="text-xs text-muted">Last 7 days ({tz})</p><WeekBars data={wk} /></Reveal>

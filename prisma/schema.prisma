@@ -202,6 +202,9 @@ model Merchant {
   brandName    String?
   brandColor   String            @default("#4f46e5")
   supportContact String?
+  bannerText   String?  // a short message on the customer's tracking page, e.g. an offer
+  bannerUrl    String?  // where the banner goes (https only)
+  profile      Json?    // answers from the first setup step: monthly orders, weights, category, channels, website
   emailVerifiedAt DateTime?
   plan         String            @default("FREE") // FREE | GROWTH | SCALE
   planUntil    DateTime?
@@ -237,6 +240,9 @@ model Merchant {
   kyc          SellerKyc?
   invoices     Invoice[]
   payuTxns     PayuTxn[]
+  weightCharges WeightCharge[]
+  tickets       SupportTicket[]
+  pickupRequests PickupRequest[]
 }
 
 model MerchantSession {
@@ -279,6 +285,7 @@ model Order {
   lastRefreshedAt DateTime?
   lastEvent    String?  // last status message event, so the same one is never sent twice
   viaWallet    Boolean  @default(false) // booked on the platform's courier account and paid from the wallet
+  returnOf     String?  // a reverse pickup: the id of the delivered order it brings back
   trackId      String?  @unique // our own tracking number (VR + 10 characters), kept if the parcel is rebooked with another courier
   bookJob      String?  // a courier booking that is still running (Delhivery B2B)
   labelUrl     String?  // for couriers that give the label link only once, with the booking
@@ -289,6 +296,7 @@ model Order {
   codPayoutId  String?
   codPayout    CodPayout? @relation(fields: [codPayoutId], references: [id], onDelete: SetNull)
   @@index([viaWallet, status])
+  @@index([returnOf])
   notifications ShipmentNotification[]
 }
 
@@ -630,4 +638,64 @@ model PayuTxn {
   paidAt      DateTime?
   merchant    Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   @@index([merchantId, createdAt(sort: Desc)])
+}
+
+// Extra weight a courier billed for a wallet parcel: charged to the seller at once, disputable with photos (lib/seller/weight-charges.ts).
+model WeightCharge {
+  id         String    @id @default(cuid())
+  merchantId String
+  orderId    String
+  awb        String
+  declaredKg Float
+  chargedKg  Float
+  paise      Int
+  status     String    @default("OPEN") // OPEN | ACCEPTED | DISPUTED | WON | LOST
+  sellerNote String?
+  photosEnc  String[]  @default([]) // encrypted JPEG photos, base64
+  adminNote  String?
+  createdAt  DateTime  @default(now())
+  repliedAt  DateTime?
+  decidedAt  DateTime?
+  merchant   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  @@index([merchantId, createdAt(sort: Desc)])
+  @@index([status])
+}
+
+// A seller's question or problem for our team, with the conversation.
+model SupportTicket {
+  id         String          @id @default(cuid())
+  merchantId String
+  subject    String
+  category   String          // SHIPMENT | PICKUP | WALLET | WEIGHT | COD | ACCOUNT | OTHER
+  orderRef   String?         // order, VR or courier tracking number the seller named
+  status     String          @default("OPEN") // OPEN (waiting for us) | ANSWERED (waiting for the seller) | CLOSED
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  merchant   Merchant        @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  messages   TicketMessage[]
+  @@index([merchantId, updatedAt(sort: Desc)])
+  @@index([status, updatedAt])
+}
+model TicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  fromTeam  Boolean       @default(false)
+  author    String
+  body      String
+  createdAt DateTime      @default(now())
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  @@index([ticketId, createdAt])
+}
+
+// A day the seller asked the courier to collect booked parcels (lib/seller/pickups.ts).
+model PickupRequest {
+  id         String   @id @default(cuid())
+  merchantId String
+  pickupId   String
+  date       String   // YYYY-MM-DD in India
+  couriers   String
+  parcels    Int
+  createdAt  DateTime @default(now())
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  @@index([merchantId, date])
 }

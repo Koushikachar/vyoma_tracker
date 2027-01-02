@@ -6,6 +6,7 @@ import { costQuotes, holderOf, platformShippers, sellerQuotes, sharedOrderNo, sh
 import { addOrders, OrderLimit, withRisk } from "@/lib/seller/intake";
 import { kycApproved } from "@/lib/seller/kyc";
 import { boxCount, type LiveShip } from "@/lib/seller/live-rates";
+import { demoAwb, demoGuard } from "@/lib/seller/demo";
 import { parcelOf } from "@/lib/seller/parcel";
 import type { Plan } from "@/lib/seller/plans";
 import { BOOKING, courierProblem, COURIERS, DEMO_PREFIX, ewayProblem, newTrackId, sizeProblem, type CourierCode } from "@/lib/seller/ship-rules";
@@ -18,9 +19,9 @@ export class ShipError extends Error { constructor(message: string, public statu
 export type Seller = { id: string; name: string; brandName: string | null; plan: Plan };
 export type ParcelInput = { pickupId: string; pincode: string; cod: boolean; amount: number; weightKg: number; l: number; b: number; h: number; boxes?: { n: number; l: number; b: number; h: number }[] };
 export type BookInput = ParcelInput & Pick<ToBook, "orderNo" | "name" | "phone" | "address" | "city" | "state" | "product" | "qty" | "gst" | "invoiceNo" | "invoiceFile" | "eway" | "buyerGst"> & { price: number; carrier: CourierCode; service: string };
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`; const OPEN = { carrierCode: BOOKING, awb: null };
+export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`; export const OPEN = { carrierCode: BOOKING, awb: null };
 // Tomorrow in India, or Monday when tomorrow is Sunday.
-const nextPickupDay = () => { const d = new Date(`${istDay()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+export const nextPickupDay = () => { const d = new Date(`${istDay()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 async function prepare(sellerId: string, d: ParcelInput) {
   const from = await prisma.pickupLocation.findFirst({ where: { id: d.pickupId, merchantId: sellerId } }); if (!from) throw new ShipError("Pickup location not found.", 404); const bad = sizeProblem(d); if (bad) throw new ShipError(bad);
   const load: LiveShip = { origin: from.pincode, pincode: d.pincode, weightKg: d.weightKg, cod: d.cod, amount: d.amount, dims: { l: d.l, b: d.b, h: d.h }, boxes: d.boxes }; return { from, load };
@@ -38,9 +39,10 @@ async function send(s: Shipper, x: ToBook, place: Parameters<Shipper["book"]>[1]
 }
 export async function bookParcel(m: Seller, d: BookInput) {
   const { from, load } = await prepare(m.id, d), cargo = !!d.boxes;
+  if (d.orderNo.startsWith(DEMO_PREFIX)) return bookDemo(m, d);
   if (testMode()) throw new ShipError("Payments are still in PayU test mode, so real parcels cannot be booked yet.", 503); // pretend money must never buy a real shipment
   if (!(await kycApproved(m.id))) throw new ShipError("We need to approve your business details before you can book. Open Business details in the menu.", 403, { kyc: true }); // the parcel goes out on our courier account, and COD money comes to us first
-  if (d.orderNo.startsWith(DEMO_PREFIX)) throw new ShipError("Demo orders cannot be booked with a real courier."); const bad = ewayProblem(d) ?? courierProblem(d.carrier, d); if (bad) throw new ShipError(bad);
+  const bad = ewayProblem(d) ?? courierProblem(d.carrier, d); if (bad) throw new ShipError(bad);
   const s = shipperFor(await platformShippers(), d.carrier, cargo); if (!s) throw new ShipError("This courier is not available right now.");
   // Price it again on the server: the browser's number is only used to notice a change.
   await slowDown(m.id); const q = (await costQuotes([s], load)).find(x => x.eligible && x.service === d.service); if (!q) throw new ShipError("This courier can no longer take the parcel. Please check the prices again.");
@@ -49,7 +51,7 @@ export async function bookParcel(m: Seller, d: BookInput) {
   const where = { merchantId_orderNo: { merchantId: m.id, orderNo: d.orderNo } }, fields = { customerName: d.name, phone: d.phone, pincode: d.pincode, paymentType: d.cod ? "COD" : "PREPAID", amount: d.amount, parcel: parcelOf({ ...d, ...(cargo ? { l: undefined, b: undefined, h: undefined } : {}) }) };
   let o = await prisma.order.findUnique({ where });
   if (!o) { try { await addOrders(m.id, m.plan, [{ orderNo: d.orderNo, ...fields }]); } catch (e) { if (e instanceof OrderLimit) throw new ShipError(e.message, 402); throw e; } o = (await prisma.order.findUnique({ where }))!; }
-  if (o.awb) throw new ShipError("This order already has a tracking number."); if (o.codStatus === "CANCELLED") throw new ShipError("The customer cancelled this COD order on WhatsApp.");
+  if (o.awb) throw new ShipError("This order already has a tracking number."); if (o.returnOf) throw new ShipError("This is a return. Book it from Returns."); if (o.codStatus === "CANCELLED") throw new ShipError("The customer cancelled this COD order on WhatsApp.");
   const claimed = await prisma.order.updateMany({ where: { id: o.id, awb: null, status: "NEW", OR: [{ carrierCode: null }, { carrierCode: { not: BOOKING } }] }, data: { ...withRisk(fields), carrierCode: BOOKING, viaWallet: true, costPaise, chargePaise, bookTries: { increment: 1 }, bookJob: null, labelUrl: null, trackId: o.trackId ?? newTrackId() } }); // atomic: only one request can win
   if (!claimed.count) throw new ShipError("This order is already being booked, or an earlier booking still needs confirmation.", 409);
   const order = { id: o.id, merchantId: m.id, viaWallet: true }, unpaid = () => releaseOrder({ ...order, viaWallet: false }, OPEN, {}, ""); // nothing was taken, so nothing is given back
@@ -69,6 +71,14 @@ export async function bookParcel(m: Seller, d: BookInput) {
   const pickup = s.requestPickup && await s.requestPickup(place.name, day, d.boxes ? boxCount(d.boxes) : 1).then(() => day, e => e instanceof BookingError && e.why === "exists" ? day : undefined); // one request covers every parcel at that address
   const trackId = (await prisma.order.findUnique({ where: { id: o.id }, select: { trackId: true } }))?.trackId;
   return { id: o.id, ...b, trackId, charged: chargePaise / 100, pickup };
+}
+// Demo booking: shows the whole flow (VR number, tracking page, label step) without money or a real courier.
+async function bookDemo(m: Seller, d: BookInput) {
+  await demoGuard(m.id).catch(e => { throw new ShipError((e as Error).message, 403); });
+  const o = await prisma.order.findUnique({ where: { merchantId_orderNo: { merchantId: m.id, orderNo: d.orderNo } } }); if (!o) throw new ShipError("Demo order not found. Load demo data again.", 404); if (o.awb) throw new ShipError("This order already has a tracking number.");
+  const awb = demoAwb(), courier = `${COURIERS[d.carrier]} (demo)`, trackId = o.trackId ?? newTrackId();
+  if (!(await prisma.order.updateMany({ where: { id: o.id, awb: null }, data: { awb, trackId, carrierCode: "vyoma_test", carrierName: courier, customerName: d.name, phone: d.phone, pincode: d.pincode, parcel: parcelOf(d) } })).count) throw new ShipError("This order was just changed. Please reload.", 409);
+  await audit(m.id, "shipment.demo", "order", o.id, awb); return { id: o.id, awb, courier, label: null, trackId, charged: 0, demo: true };
 }
 const mine = async (sellerId: string, id: string) => { const o = await prisma.order.findFirst({ where: { id, merchantId: sellerId } }); if (!o) throw new ShipError("Order not found.", 404); return o; };
 // Asks the courier again about a booking that was still running.
@@ -96,6 +106,7 @@ export async function cancelParcel(sellerId: string, id: string) {
   if (now !== "none" && !gone && now.shipment.currentStatus !== "ORDER_CREATED") throw new ShipError("The courier already has this parcel, so it can no longer be cancelled.");
   if (!gone && !(await s.cancel(o.awb))) throw new ShipError("The courier did not confirm the cancellation yet. Please try again in a few minutes. If it still fails, the parcel may already be picked up.", 502);
   if (!(await releaseOrder(o, { awb: o.awb, codPayoutId: null }, { carrierName: null, status: "NEW", shippedAt: null }, `Cancelled ${o.awb}`))) throw new ShipError("This order was just changed. Please reload.", 409);
+  if (o.returnOf) await prisma.order.delete({ where: { id: o.id } }); // a cancelled return must not turn into an order that can be booked forward
   await audit(sellerId, "shipment.cancel", "order", o.id, `${o.carrierCode} ${o.awb}`); return { refunded: (o.chargePaise ?? 0) / 100 };
 }
 // The admin looked in the courier's panel: it was booked (with this number), or it was not and the seller gets the money back.

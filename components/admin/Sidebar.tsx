@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "@/components/Logo";
-import { LayoutDashboard, Package, FlaskConical, Plug, Activity, KeyRound, Webhook, Users, Settings, Mail, ScrollText, ShieldCheck, LogOut, Moon, Sun, LayoutGrid, X, Store, Tag, ListChecks, Wallet, BadgeCheck, ReceiptText } from "lucide-react";
-const ICONS: Record<string, any> = { dashboard: LayoutDashboard, shipments: Package, sellers: Store, plans: Tag, shipping: Wallet, kyc: BadgeCheck, invoices: ReceiptText, jobs: ListChecks, "tracking-lab": FlaskConical, integrations: Plug, "carrier-health": Activity, "api-keys": KeyRound, webhooks: Webhook, users: Users, settings: Settings, "contact-messages": Mail, "audit-logs": ScrollText, security: ShieldCheck };
+import { LayoutDashboard, Package, FlaskConical, Plug, Activity, KeyRound, Webhook, Users, Settings, Mail, ScrollText, ShieldCheck, LogOut, Moon, Sun, LayoutGrid, X, Store, Tag, ListChecks, Wallet, BadgeCheck, ReceiptText, LifeBuoy } from "lucide-react";
+const ICONS: Record<string, any> = { dashboard: LayoutDashboard, shipments: Package, sellers: Store, plans: Tag, shipping: Wallet, kyc: BadgeCheck, invoices: ReceiptText, jobs: ListChecks, "tracking-lab": FlaskConical, integrations: Plug, "carrier-health": Activity, "api-keys": KeyRound, webhooks: Webhook, users: Users, settings: Settings, "contact-messages": Mail, "audit-logs": ScrollText, security: ShieldCheck, support: LifeBuoy };
 const PINNED = ["dashboard", "shipments", "tracking-lab", "carrier-health"]; // shown in the mobile bottom bar; everything else lives in "All pages"
 
-export default function Sidebar({ route, items, email, role }: { route: string; items: [string, string][]; email: string; role: string }) {
+export default function Sidebar({ route, items, email, role }: { route: string; items: [string, string, string][]; email: string; role: string }) {
   const path = usePathname(); const [dark, setDark] = useState(false); const [sheet, setSheet] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
   useEffect(() => setSheet(false), [path]); // close the sheet after navigating
@@ -25,9 +25,9 @@ export default function Sidebar({ route, items, email, role }: { route: string; 
     {/* ───────── Desktop sidebar ───────── */}
     <aside className="admin-side hidden md:flex md:flex-col gap-1 md:w-64 md:min-h-screen md:sticky md:top-0 md:h-screen shrink-0 bg-[#2A1B8D] p-4 text-white overflow-x-hidden overflow-y-auto dark:border-r dark:border-white/10 dark:bg-[#0E1142]">
       <div className="px-3 pt-3 pb-6"><Logo size={30} reversed /></div>
-      {items.map(([h, l]) => { const I = ICONS[h] ?? LayoutDashboard; const on = isOn(h);
-        return (<Link key={h} href={`/control/${route}/${h}`} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm transition ${on ? "bg-white/[.14] text-white font-semibold" : "text-white/70 hover:bg-white/[.07] hover:text-white"}`}>
-          {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-[#FF7A00]" />}<I size={18} className={on ? "text-[#FFC107]" : ""} />{l}</Link>); })}
+      {items.map(([h, l, g], i) => { const I = ICONS[h] ?? LayoutDashboard; const on = isOn(h);
+        return (<div key={h}>{g && g !== items[i - 1]?.[2] && <div className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/45">{g}</div>}<Link href={`/control/${route}/${h}`} aria-current={on ? "page" : undefined} className={`relative flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm transition ${on ? "bg-white/[.14] text-white font-semibold" : "text-white/70 hover:bg-white/[.07] hover:text-white"}`}>
+          {on && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-[#FF7A00]" />}<I size={18} className={on ? "text-[#FFC107]" : ""} />{l}</Link></div>); })}
       <div className="mt-auto pt-4 border-t border-white/15 flex flex-col gap-1">
         <div className="flex items-center gap-3 px-3 pb-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FF7A00] text-sm font-bold uppercase">{email[0]}</span><div className="min-w-0 text-xs"><div className="truncate font-medium text-white">{email}</div><div className="text-white/60">{role}</div></div></div>
         <button type="button" onClick={toggle} className={btn}>{dark ? <Sun size={18} /> : <Moon size={18} />}{dark ? "Light mode" : "Dark mode"}</button>

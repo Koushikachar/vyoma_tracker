@@ -19,7 +19,7 @@ export default function SellerLogin() {
       if (!j.success) { if (j.mfaRequired && !need) { setNeed(true); setErr(""); return; } return setErr(j.error?.message ?? "Something went wrong."); } window.location.assign("/seller"); }
     finally { setBusy(false); setRound(r => r + 1); } };
   const inp = "h-12 w-full rounded-xl border border-line bg-card px-4 text-sm text-fg outline-none placeholder:text-muted focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/30";
-  return (<AuthShell title={reg ? "Create your seller account" : "Welcome back"} subtitle={reg ? "Start tracking every order in minutes." : "Sign in to track every order and shipment from one place."}>
+  return (<AuthShell title={reg ? "Create your seller account" : "Welcome back"} subtitle={reg ? "Free to open. Compare prices and book your first parcel in minutes." : "Sign in to book, track and manage your parcels."}>
     {GOOGLE && <><a href="/api/seller/google" className="btn-outline h-12 w-full rounded-xl"><GoogleIcon />{reg ? "Sign up with Google" : "Continue with Google"}</a>
       <div className="flex items-center gap-3 text-xs uppercase tracking-widest text-muted"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div></>}
     <form onSubmit={submit} className="space-y-4">
@@ -33,6 +33,6 @@ export default function SellerLogin() {
       <button disabled={busy || (HUMAN_CHECK && !check)} className="btn-primary h-12 w-full rounded-xl">{busy ? "Please wait…" : reg ? "Create account" : "Sign in"}</button>
     </form>
     <p className="text-center text-sm text-muted">{reg ? "Already have an account?" : "New seller?"} <button type="button" onClick={() => { setReg(!reg); setErr(""); }} className="font-semibold text-brand hover:underline">{reg ? "Sign in" : "Create an account"}</button></p>
-    <p className="text-center text-xs text-muted"><Link href="/" className="hover:text-fg">← Back to tracking</Link></p>
+    <p className="text-center text-xs text-muted"><Link href="/" className="hover:text-fg">← Back to home</Link></p>
   </AuthShell>);
 }

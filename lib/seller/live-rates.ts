@@ -13,6 +13,15 @@ const no = (carrier: string, courier: string, reason: string): LiveQuote => ({ c
 const PICKUP = (code: string) => `Does not collect from your pickup pincode ${code}`;
 const get = (path: string, token: string) => fetch(`https://track.delhivery.com${path}`, { headers: { Authorization: `Token ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
 
+// Reverse pickup: Delhivery collects from the customer (from) and brings the parcel back to the seller's pickup address (to). Price for "DTO" (back to origin), surface only.
+export async function delhiveryReturnQuote(token: string, from: string, to: string, grams: number): Promise<{ cost: number } | { reason: string }> {
+  try {
+    const j = await (await get(`/c/api/pin-codes/json/?filter_codes=${from}`, token)).json().catch(() => null); const c = j?.delivery_codes?.[0]?.postal_code;
+    if (Array.isArray(j?.delivery_codes) && (!c || c.pickup === "N")) return { reason: `Delhivery does not collect returns from pincode ${from}` };
+    const r = await get(`/api/kinko/v1/invoice/charges/.json?${new URLSearchParams({ md: "S", ss: "DTO", o_pin: from, d_pin: to, cgm: String(grams), pt: "Pre-paid" })}`, token);
+    const p = await r.json().catch(() => null); const cost = r.ok ? num((Array.isArray(p) ? p[0] : p)?.total_amount) : null; return cost ? { cost } : { reason: "Delhivery did not return a price for this return" };
+  } catch { return { reason: "Delhivery could not be reached" }; }
+}
 export async function delhiveryQuotes(token: string, s: LiveShip): Promise<LiveQuote[]> {
   const D = "Delhivery"; const vol = s.dims ? (s.dims.l * s.dims.b * s.dims.h) / 5000 : 0; const grams = Math.ceil(Math.max(s.weightKg, vol) * 1000);
   try {

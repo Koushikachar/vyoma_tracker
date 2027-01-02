@@ -4,7 +4,7 @@ import { isLrn } from "@/lib/carriers/delhivery/b2b";
 import { b2bLabels, bookDelhivery, bookDelhiveryB2b, bookEkart, bookXpressbees, cancelDelhivery, cancelDelhiveryB2b, cancelEkart, cancelXpressbees, checkB2bJob, delhiveryLabel, ekartLabel, reattemptDelhivery, registerB2bPickup, registerDelhiveryPickup, requestPickup, type Booked, type Parcel, type Pickup } from "@/lib/seller/booking";
 import { bookShadowfax, cancelShadowfax, shadowfaxLabel, shadowfaxQuotes } from "@/lib/seller/shadowfax";
 import { getCompany } from "@/lib/seller/invoice";
-import { delhiveryB2bQuotes, delhiveryQuotes, ekartQuotes, xpressbeesQuotes, type LiveQuote, type LiveShip } from "@/lib/seller/live-rates";
+import { delhiveryB2bQuotes, delhiveryQuotes, delhiveryReturnQuote, ekartQuotes, xpressbeesQuotes, type LiveQuote, type LiveShip } from "@/lib/seller/live-rates";
 import type { CourierCode } from "@/lib/seller/ship-rules";
 import { getRules, sellPaise } from "@/lib/seller/wallet";
 // One shipper per courier account of the platform. Every seller books on these and pays from the wallet; sellers never connect a courier themselves.
@@ -16,10 +16,12 @@ export interface Shipper {
   label?(awb: string): Promise<Label | null>; // missing = the link comes only once, with the booking
   registerPickup?(from: Pickup): Promise<void>; requestPickup?(place: string, date: string, boxes: number): Promise<void>; // missing = the courier does this itself when booking
   checkJob?(job: string): Promise<string | null>; reattempt?(awb: string, address: string | null): Promise<string>;
+  returnQuote?(from: string, to: string, grams: number): Promise<{ cost: number } | { reason: string }>; bookReturn?(p: Parcel, to: Pickup): Promise<Booked>; // reverse pickup from the customer back to the seller
 }
 const url = (u: string | null | undefined): Label | null => (u ? { url: u } : null); const TIME = "14:00";
 const delhivery = (token: string): Shipper => ({ id: "delhivery", name: "Delhivery parcels", code: "delhivery", parcels: true, cargo: false, quotes: s => delhiveryQuotes(token, s), book: (p, from, service) => bookDelhivery(token, p, from, service), cancel: awb => cancelDelhivery(token, awb), label: async awb => url(await delhiveryLabel(token, awb)),
-  registerPickup: from => registerDelhiveryPickup(token, from), requestPickup: (place, date, n) => requestPickup(false, token, place, date, TIME, n), reattempt: (awb, address) => reattemptDelhivery(token, awb, address) });
+  registerPickup: from => registerDelhiveryPickup(token, from), requestPickup: (place, date, n) => requestPickup(false, token, place, date, TIME, n), reattempt: (awb, address) => reattemptDelhivery(token, awb, address),
+  returnQuote: (from, to, grams) => delhiveryReturnQuote(token, from, to, grams), bookReturn: (p, to) => bookDelhivery(token, p, to, "R") });
 const delhiveryB2b = (cred: string): Shipper => ({ id: "delhivery_b2b", name: "Delhivery B2B", code: "delhivery", parcels: false, cargo: true, quotes: s => delhiveryB2bQuotes(cred, s), book: (p, from) => bookDelhiveryB2b(cred, p, from), cancel: awb => cancelDelhiveryB2b(cred, awb), label: async awb => { const images = await b2bLabels(cred, awb); return images && { images }; },
   registerPickup: from => registerB2bPickup(cred, from), requestPickup: (place, date, n) => requestPickup(true, cred, place, date, TIME, n), checkJob: job => checkB2bJob(cred, job) });
 const xpressbees = (email: string, password: string): Shipper => ({ id: "xpressbees", name: "Xpressbees", code: "xpressbees", parcels: true, cargo: false, quotes: s => xpressbeesQuotes(email, password, s), book: (p, from, service) => bookXpressbees(email, password, p, from, service), cancel: awb => cancelXpressbees(email, password, awb) });

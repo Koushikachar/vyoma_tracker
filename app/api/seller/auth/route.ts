@@ -26,7 +26,8 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const emailTaken = async (e: string) => !!((await prisma.merchant.findUnique({ where: { email: e } })) || (await prisma.teamMember.findUnique({ where: { email: e } })));
 // One-time tokens: random, only the hash is stored, previous unused ones are cancelled, and each can be used once (atomic updateMany).
 async function issue(merchantId: string, kind: "VERIFY" | "RESET", hours: number, memberId?: string) {
-  await prisma.merchantToken.deleteMany({ where: { merchantId, kind, usedAt: null, memberId: memberId ?? null } }); const t = randomBytes(32).toString("base64url");
+  // A new reset link cancels older ones. Confirm-email links all stay valid, so opening an earlier email after "Send again" still works.
+  await prisma.merchantToken.deleteMany({ where: kind === "RESET" ? { merchantId, kind, usedAt: null, memberId: memberId ?? null } : { merchantId, kind, expiresAt: { lt: new Date() } } }); const t = randomBytes(32).toString("base64url");
   await prisma.merchantToken.create({ data: { merchantId, memberId: memberId ?? null, kind, tokenHash: sha(t), expiresAt: new Date(Date.now() + hours * 3600_000) } }); return t;
 }
 async function consume(t: string, kind: "VERIFY" | "RESET") {

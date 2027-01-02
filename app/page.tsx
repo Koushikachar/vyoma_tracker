@@ -14,6 +14,7 @@ const PANELS = [
   { t: "Save the delivery before it comes back", d: "A failed delivery becomes a case. Send the customer a link, they choose a new time or address, and you pass it to the courier.", plan: "The failed-delivery inbox starts on the Growth plan", cls: "bg-sun text-ink", soft: "text-ink/85", Scene: RescueScene },
   { t: "Find the COD money you are still owed", d: "Ship from your wallet and see the COD money coming to your bank. Parcels you ship elsewhere count too: check the courier’s settlement file for short or late payments.", plan: "File checks are part of the Scale plan", cls: "bg-ink text-white", soft: "text-white/85", Scene: MoneyScene },
 ];
+const TOOLS: [string, string][] = [["Return pickups", "The courier collects a delivered parcel from the customer and brings it back to you."], ["Your courier rules", "Say which courier goes first for COD, heavy parcels or certain pincodes, or hide one."], ["Every label in one PDF", "Print up to 25 labels from different couriers at once, plus the pickup manifest."], ["Pick the pickup day", "Choose the day the courier collects, for each pickup address."], ["Weight disputes with photos", "Charged for extra weight? Send photos of the parcel on a scale and we check it."], ["One tracking number", "Every parcel gets a VR number that works whichever courier carries it."], ["Help from people", "Open a ticket from your workspace. We answer there and by email."], ["Bulk booking", "Book many orders at once with the best courier for each one."]];
 const STEPS: [string, string][] = [["Add your address and some money", "Tell us where to collect and who you are, then top up your wallet with UPI, card or net banking. No courier contract needed."], ["Bring in your orders", "Type them in, import a CSV, or pull new orders from Shopify or WooCommerce."], ["Compare, book, send the link", "See live prices for that exact parcel and book one, or let us pick the best. Then share the tracking link on WhatsApp."]];
 const FAQ: [string, string][] = [["Do I need my own courier account?", "No. We book on ours, and you pay from your wallet."], ["What does the price include?", "The price you see is the price taken from your wallet, with our service fee and GST included. If the courier later finds a different weight or brings the parcel back, that cost is charged separately."], ["Can I track parcels without booking here?", "Yes. Paste any tracking number at the top of this page. Coverage depends on the courier."]];
 const start = "inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-ink px-7 font-semibold text-white transition-colors hover:bg-route";
@@ -28,7 +29,7 @@ export default function Home() {
         <div className="hero-in hero-in-2"><CompareDemo /></div></div></div>
       <div className="relative z-10 mx-auto -mt-16 max-w-4xl px-3 sm:-mt-20"><h2 className="sr-only">Track a parcel</h2><TrackForm /></div></section>
 
-    <section aria-label="Couriers we can look up" className="mt-12 overflow-hidden py-6">
+    <section aria-label="Couriers we can look up" className="mt-12 overflow-hidden py-6"><p className="mx-auto mb-5 max-w-7xl px-5 text-muted sm:px-8">Track parcels from all of these, even ones you did not book here.</p>
       <div className="marquee flex font-display text-2xl font-bold text-fg/75 sm:text-3xl">{[...couriers, ...couriers].map((c, i) => <span key={i} aria-hidden={i >= couriers.length || undefined} className="flex items-center gap-10 whitespace-nowrap pr-10">{c}<i className="h-2.5 w-2.5 rounded-full bg-accent" /></span>)}</div></section>
 
     <section className="px-2 pt-16 sm:px-4 sm:pt-24"><div className="mx-auto max-w-7xl px-3 sm:px-4"><h2 data-reveal className="max-w-3xl text-balance text-4xl font-bold sm:text-5xl">From a new order to money in the bank.</h2></div>
@@ -36,6 +37,9 @@ export default function Home() {
         <article key={t} className="stack-panel lg:sticky lg:top-24"><div data-stack-in className={`grid items-center gap-10 rounded-[2rem] px-5 py-10 sm:px-10 sm:py-14 lg:min-h-[34rem] lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:px-16 ${cls}`}>
           <div><h3 className="text-balance text-3xl font-bold sm:text-4xl xl:text-5xl">{t}</h3><p className={`mt-5 max-w-md text-lg ${soft}`}>{d}</p>{SUBSCRIPTIONS && <p className="mt-6 text-sm font-semibold">{plan}</p>}</div>
           <div><Scene /></div></div></article>)}</div></section>
+
+    <section className="mx-auto grid max-w-7xl gap-10 px-5 pt-24 sm:px-8 sm:pt-32 lg:grid-cols-[1fr_1.4fr] lg:gap-20"><h2 data-reveal className="text-balance text-4xl font-bold sm:text-5xl lg:sticky lg:top-32 lg:self-start">And the everyday jobs, done.</h2>
+      <dl className="grid gap-x-10 sm:grid-cols-2">{TOOLS.map(([t, d]) => <div key={t} className="border-t border-line py-5"><dt className="text-lg font-semibold">{t}</dt><dd className="mt-1 text-muted">{d}</dd></div>)}</dl></section>
 
     <section className="mx-auto max-w-7xl px-5 pt-24 sm:px-8 sm:pt-32"><div className="grid items-end gap-6 md:grid-cols-[1.3fr_1fr]"><h2 data-reveal className="text-balance text-4xl font-bold sm:text-5xl">Watch one order go all the way.</h2><p data-reveal className="text-lg text-muted">Fourteen seconds, from the order arriving to the doorbell.</p></div>
       <div data-grow className="mt-10"><Film /></div></section>

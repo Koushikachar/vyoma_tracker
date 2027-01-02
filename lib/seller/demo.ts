@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
-import { DEMO_PREFIX } from "@/lib/seller/ship-rules";
+import { prisma } from "@/lib/db/prisma";
+import { DEMO_PREFIX, newTrackId } from "@/lib/seller/ship-rules";
 // Sample orders so a new seller can try every screen without real shipments. Tracking numbers use the built-in test carrier (VYT-<SCENARIO>-<n>),
 // so the Refresh button works on them too. Every demo order number starts with DEMO- so "Remove demo data" can never touch real orders.
 export { DEMO_PREFIX };
@@ -22,7 +23,15 @@ const ago = (d: number) => new Date(Date.now() - d * 864e5);
 export const demoOrderRows = (merchantId: string) => DEMO.map(d => {
   return { merchantId, orderNo: `${DEMO_PREFIX}${d.n}`, customerName: d.name, phone: d.phone, pincode: d.pin, paymentType: d.pay, amount: d.amt, awb: d.scenario ? `VYT-${d.scenario}-${9000 + (d.n - 1000)}` : null, carrierCode: d.scenario ? "vyoma_test" : null,
     carrierName: d.scenario ? "VYOMA Test Carrier" : null, status: d.status, notifyOptIn: d.n % 2 === 0, shippedAt: d.scenario ? ago(d.days) : null, deliveredAt: d.status === "DELIVERED" ? ago(Math.max(0, d.days - 3)) : null,
-    lastRefreshedAt: d.scenario ? new Date() : null, createdAt: ago(d.days + 1), trackToken: d.ndr ? randomBytes(12).toString("base64url") : null };
+    lastRefreshedAt: d.scenario ? new Date() : null, createdAt: ago(d.days + 1), trackToken: d.ndr ? randomBytes(12).toString("base64url") : null,
+    trackId: d.scenario ? newTrackId() : null, parcel: { address: `${d.n - 990} MG Road, near City Mall`, city: "Demo City", state: "Karnataka", product: "Cotton kurta", qty: 1, weightKg: 0.5, l: 20, b: 15, h: 5 } };
 });
+// A demo courier booking: no money moves and no real courier is called. The test courier's "picked up" story backs the tracking number.
+// Only the accounts named in DEMO_EMAILS (comma separated, owner emails) may load and use demo data.
+export const demoAllowed = (email: string | null | undefined) => !!email && (process.env.DEMO_EMAILS ?? "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean).includes(email.toLowerCase());
+const NO_DEMO = "Demo data is not available for this account.";
+export async function demoGuard(merchantId: string) { const m = await prisma.merchant.findUnique({ where: { id: merchantId }, select: { email: true } }); if (!demoAllowed(m?.email)) throw new Error(NO_DEMO); }
+export const demoAwb = (scenario = "PICKED") => `VYT-${scenario}-${1000 + Math.floor(Math.random() * 9000)}`;
+export const isDemoAwb = (awb: string | null) => !!awb?.startsWith("VYT-");
 export const demoCases = (merchantId: string, ids: Map<string, string>) => DEMO.flatMap(d => { const orderId = ids.get(`${DEMO_PREFIX}${d.n}`); if (!d.ndr || !orderId) return [];
   return [{ merchantId, orderId, reason: d.ndr.reason, status: d.ndr.choice ? "CUSTOMER_REPLIED" : "OPEN", customerChoice: d.ndr.choice ?? null, customerNote: d.ndr.note ?? null, repliedAt: d.ndr.choice ? new Date() : null }]; });

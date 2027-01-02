@@ -18,7 +18,7 @@ export async function getMerchant() {
   if (s.memberId && (!s.member || s.member.status !== "ACTIVE")) return null; // removed or disabled teammates lose access immediately
   const m = s.merchant;
   return { id: m.id, name: m.name, ownerEmail: m.email, email: s.member?.email ?? m.email, userName: s.member?.name ?? m.name, memberId: s.memberId, role: (s.member ? s.member.role : "OWNER") as Role, mfaEnabled: !!(s.member ? s.member.mfaEnabledAt : m.mfaEnabledAt),
-    brandName: m.brandName, brandColor: m.brandColor, supportContact: m.supportContact, verified: !!m.emailVerifiedAt, plan: activePlan(m), planUntil: m.planUntil,
+    brandName: m.brandName, brandColor: m.brandColor, supportContact: m.supportContact, bannerText: m.bannerText, bannerUrl: m.bannerUrl, verified: !!m.emailVerifiedAt, plan: activePlan(m), planUntil: m.planUntil,
     weightDivisor: m.weightDivisor, weightSlab: m.weightSlab, weightTolerance: m.weightTolerance };
 }
 export async function endSellerSession() {

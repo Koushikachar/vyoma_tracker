@@ -2,7 +2,7 @@
 import { BOOKING } from "@/lib/seller/ship-rules";
 import { CARD } from "@/components/ui";
 import { stats } from "@/components/seller/Analytics";
-export type View = "today" | "ship" | "wallet" | "orders" | "ndr" | "analytics" | "cod" | "weight" | "plans" | "connections" | "team" | "kyc" | "courier" | "notifications";
+export type View = "today" | "ship" | "returns" | "wallet" | "orders" | "ndr" | "analytics" | "cod" | "weight" | "plans" | "connections" | "team" | "kyc" | "courier" | "notifications" | "support";
 type O = { orderNo: string; paymentType: string; amount: number; awb: string | null; carrierCode: string | null; carrierName: string | null; status: string; riskLevel: string; createdAt: string; shippedAt: string | null; deliveredAt: string | null };
 type C = { orderNo: string; status: string; createdAt: string };
 type Insight = { id: string; sev: 0 | 1 | 2; title: string; detail: string; evidence: string[]; count: number; action: string; go: [View, string?] };

@@ -6,7 +6,7 @@ import { getPlans } from "@/lib/seller/plans-db";
 import { SUBSCRIPTIONS } from "@/lib/seller/plans";
 export const metadata: Metadata = { title: "Pricing", description: SUBSCRIPTIONS ? "Simple monthly and yearly plans for e-commerce sellers." : "No monthly fee. Pay only for the parcels you send." };
 export const dynamic = "force-dynamic";
-const PER_PARCEL: [string, string][] = [["Opening an account", "₹0"], ["Every feature, every month", "₹0"], ["Each parcel", "The price you see before you book, with GST"], ["COD", "Included in the parcel price"], ["Cancelled before pickup", "Full price back to your wallet"], ["Returned to you, or heavier than you said", "An extra charge, taken from your wallet"]];
+const PER_PARCEL: [string, string][] = [["Opening an account", "₹0"], ["Every feature, every month", "₹0"], ["Each parcel", "The price you see before you book, with GST"], ["COD", "Included in the parcel price"], ["Cancelled before pickup", "Full price back to your wallet"], ["Return pickup from your customer", "The price you see before you book"], ["Returned to you, or heavier than you said", "An extra charge, taken from your wallet"], ["Extra weight you disagree with", "Dispute it with photos; if you are right, the money comes back"]];
 const FAQ: [string, string][] = !SUBSCRIPTIONS ? [
   ["How do I pay for parcels?", "From your wallet. Add ₹500 or more with UPI, card or net banking. Each booking shows its price before you confirm."],
   ["Why are prices different for each parcel?", "Couriers price by weight, box size, distance and payment type. We ask every courier for that exact parcel and show the prices side by side."],

@@ -25,8 +25,8 @@ async function dl(token: string, path: string, body?: string, type = "applicatio
 }
 export async function bookDelhivery(token: string, p: Parcel, from: Pickup, mode: string): Promise<Booked> {
   const order = clean(p.orderNo);
-  const data = { shipments: [{ name: clean(p.name), add: clean(p.address), pin: p.pincode, city: clean(p.city), state: clean(p.state), country: "India", phone: p.phone, order, payment_mode: p.cod ? "COD" : "Prepaid", cod_amount: p.cod ? String(p.amount) : "0", total_amount: String(p.amount),
-    products_desc: clean(p.product), quantity: String(p.qty), seller_inv: order, waybill: "", weight: grams(p), shipment_length: String(p.l), shipment_width: String(p.b), shipment_height: String(p.h), shipping_mode: mode === "E" ? "Express" : "Surface" }], pickup_location: { name: from.name } };
+  const data = { shipments: [{ name: clean(p.name), add: clean(p.address), pin: p.pincode, city: clean(p.city), state: clean(p.state), country: "India", phone: p.phone, order, payment_mode: mode === "R" ? "Pickup" : p.cod ? "COD" : "Prepaid", cod_amount: p.cod && mode !== "R" ? String(p.amount) : "0", total_amount: String(p.amount),
+    products_desc: clean(p.product), quantity: String(p.qty), seller_inv: order, waybill: "", weight: grams(p), shipment_length: String(p.l), shipment_width: String(p.b), shipment_height: String(p.h), shipping_mode: mode === "E" ? "Express" : "Surface" }], pickup_location: { name: from.name } }; // for a return, pickup_location is where the parcel goes back to
   let r: Awaited<ReturnType<typeof dl>>; try { r = await dl(token, "/api/cmu/create.json", `format=json&data=${encodeURIComponent(JSON.stringify(data))}`, "application/x-www-form-urlencoded"); } catch { throw new BookingError("Delhivery did not answer in time.", false); }
   if (r.http === 401 || r.http === 403) throw new BookingError("Delhivery refused our login.", true, undefined, "login");
   const pkg = r.body?.packages?.[0]; if (/^success$/i.test(pkg?.status ?? "") && pkg.waybill) return { awb: String(pkg.waybill), courier: "Delhivery", label: null };
